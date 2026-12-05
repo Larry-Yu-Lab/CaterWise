@@ -45,6 +45,27 @@ export type AiAgentPayload = EventConstraints & {
 const STORAGE_KEY = "caterwise-planning-draft-v5";
 const SUBMITTED_KEY = "caterwise-submitted-constraints-v1";
 const AI_PAYLOAD_KEY = "caterwise-ai-agent-payload-v1";
+const AI_REPLY_KEY = "caterwise-ai-agent-reply-v1";
+
+export type AiPizzeriaOption = {
+  id: string;
+  name: string;
+  address: string;
+  why: string;
+  link: string;
+  estimatedCostAud: number | null;
+  etaMinutes: number | null;
+};
+
+export type AiAgentReply = {
+  reply: string;
+  model: string;
+  provider: string;
+  prompt: string;
+  createdAt: string;
+  pizzaCount: number | null;
+  pizzerias: AiPizzeriaOption[];
+};
 
 function freshDietary(): DietaryTag[] {
   return DEFAULT_DIETARY.map((tag) => ({ ...tag }));
@@ -141,10 +162,13 @@ type PlanningContextValue = {
   submittedConstraints: EventConstraints | null;
   /** Full AI-ready payload (constraints + files + labels). */
   aiAgentPayload: AiAgentPayload | null;
+  /** Latest agent reply from Proceed. */
+  aiAgentReply: AiAgentReply | null;
   setDraft: (updater: (prev: PlanningDraft) => PlanningDraft) => void;
   updateDraft: (partial: Partial<PlanningDraft>) => void;
   /** Commit form state + attached files for the AI agent, then continue. */
   proceedWithConstraints: () => AiAgentPayload;
+  setAiAgentReply: (reply: AiAgentReply | null) => void;
   /** Reset form fields and wipe planning keys from localStorage. */
   clearAllData: () => void;
   ageLabel: string;
@@ -189,11 +213,35 @@ function loadAiPayload(): AiAgentPayload | null {
   }
 }
 
+function loadAiReply(): AiAgentReply | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AI_REPLY_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AiAgentReply>;
+    return {
+      reply: parsed.reply ?? "",
+      model: parsed.model ?? "",
+      provider: parsed.provider ?? "",
+      prompt: parsed.prompt ?? "",
+      createdAt: parsed.createdAt ?? new Date().toISOString(),
+      pizzaCount:
+        typeof parsed.pizzaCount === "number" ? parsed.pizzaCount : null,
+      pizzerias: Array.isArray(parsed.pizzerias) ? parsed.pizzerias : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function PlanningProvider({ children }: { children: ReactNode }) {
   const [draft, setDraftState] = useState<PlanningDraft>(defaultDraft);
   const [submittedConstraints, setSubmittedConstraints] =
     useState<EventConstraints | null>(null);
   const [aiAgentPayload, setAiAgentPayload] = useState<AiAgentPayload | null>(
+    null,
+  );
+  const [aiAgentReply, setAiAgentReplyState] = useState<AiAgentReply | null>(
     null,
   );
   const [hydrated, setHydrated] = useState(false);
@@ -202,6 +250,7 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
     setDraftState(loadDraft());
     setSubmittedConstraints(loadSubmitted());
     setAiAgentPayload(loadAiPayload());
+    setAiAgentReplyState(loadAiReply());
     setHydrated(true);
   }, []);
 
@@ -229,6 +278,15 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
       );
     }
   }, [aiAgentPayload, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (aiAgentReply) {
+      window.localStorage.setItem(AI_REPLY_KEY, JSON.stringify(aiAgentReply));
+    } else {
+      window.localStorage.removeItem(AI_REPLY_KEY);
+    }
+  }, [aiAgentReply, hydrated]);
 
   const setDraft = useCallback(
     (updater: (prev: PlanningDraft) => PlanningDraft) => {
@@ -269,14 +327,20 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
     return payload;
   }, [draft]);
 
+  const setAiAgentReply = useCallback((reply: AiAgentReply | null) => {
+    setAiAgentReplyState(reply);
+  }, []);
+
   const clearAllData = useCallback(() => {
     const fresh = createFreshDraft();
     setDraftState(fresh);
     setSubmittedConstraints(null);
     setAiAgentPayload(null);
+    setAiAgentReplyState(null);
     window.localStorage.removeItem(STORAGE_KEY);
     window.localStorage.removeItem(SUBMITTED_KEY);
     window.localStorage.removeItem(AI_PAYLOAD_KEY);
+    window.localStorage.removeItem(AI_REPLY_KEY);
     // Also clear older draft keys from earlier iterations.
     window.localStorage.removeItem("caterwise-planning-draft");
     window.localStorage.removeItem("caterwise-planning-draft-v2");
@@ -306,9 +370,11 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
       draft,
       submittedConstraints,
       aiAgentPayload,
+      aiAgentReply,
       setDraft,
       updateDraft,
       proceedWithConstraints,
+      setAiAgentReply,
       clearAllData,
       ageLabel,
       durationLabel,
@@ -320,9 +386,11 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
       draft,
       submittedConstraints,
       aiAgentPayload,
+      aiAgentReply,
       setDraft,
       updateDraft,
       proceedWithConstraints,
+      setAiAgentReply,
       clearAllData,
       ageLabel,
       durationLabel,

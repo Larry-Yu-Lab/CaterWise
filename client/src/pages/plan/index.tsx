@@ -9,6 +9,7 @@ import {
   Minus,
   Plus,
   SlidersHorizontal,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -17,11 +18,17 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { AiReplyText } from "@/components/planning/AiReplyText";
 import { AusAddressInput } from "@/components/planning/AusAddressInput";
 import { PlanningShell } from "@/components/planning/PlanningShell";
 import { useAiSettings } from "@/context/AiSettingsContext";
 import { usePlanning } from "@/context/PlanningContext";
 import { AGE_OPTIONS, DURATION_OPTIONS } from "@/data/mock-plan";
+import {
+  callAiAgent,
+  displayAiReply,
+  PROCEED_AGENT_PROMPT,
+} from "@/lib/ai-agent";
 import { cn } from "@/lib/utils";
 
 function formatDisplayDate(isoDate: string) {
@@ -54,16 +61,21 @@ export default function EventParametersPage() {
     setDraft,
     updateDraft,
     proceedWithConstraints,
+    setAiAgentReply,
+    aiAgentReply,
     clearAllData,
     ageLabel,
     durationLabel,
   } = usePlanning();
-  const { connected: aiConnected } = useAiSettings();
+  const { connected: aiConnected, settings: aiSettings } = useAiSettings();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const agentPanelRef = useRef<HTMLDivElement>(null);
   const [showCustomDietary, setShowCustomDietary] = useState(false);
   const [customName, setCustomName] = useState("");
   const [customCount, setCustomCount] = useState(1);
   const [dragActive, setDragActive] = useState(false);
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [agentError, setAgentError] = useState<string | null>(null);
 
   const guestValid = draft.guestCount >= 10;
   const budgetValid = draft.budget > 0;
@@ -93,7 +105,39 @@ export default function EventParametersPage() {
 
   const formValid =
     guestValid && budgetValid && locationValid && datetimeValid && dietaryValid;
-  const canProceed = formValid && aiConnected;
+  const canProceed = formValid && aiConnected && !agentLoading;
+
+  async function onProceed() {
+    if (!canProceed) return;
+    setAgentError(null);
+    setAiAgentReply(null);
+    setAgentLoading(true);
+    window.setTimeout(() => {
+      agentPanelRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }, 50);
+    try {
+      const payload = proceedWithConstraints();
+      const result = await callAiAgent({
+        settings: aiSettings,
+        context: payload,
+        prompt: PROCEED_AGENT_PROMPT,
+      });
+      if (!result.ok) {
+        setAgentError(result.error);
+        return;
+      }
+      setAiAgentReply(result.reply);
+    } catch (err) {
+      setAgentError(
+        err instanceof Error ? err.message : "Failed to call AI agent",
+      );
+    } finally {
+      setAgentLoading(false);
+    }
+  }
 
   const costPerHead =
     draft.guestCount > 0 ? draft.budget / draft.guestCount : 0;
@@ -931,10 +975,7 @@ export default function EventParametersPage() {
                   <button
                     type="button"
                     disabled={!canProceed}
-                    onClick={() => {
-                      proceedWithConstraints();
-                      void router.push("/plan/compare");
-                    }}
+                    onClick={() => void onProceed()}
                     className={cn(
                       "font-label text-label-lg focus-visible:ring-forest-emerald inline-flex w-full items-center justify-center gap-2 rounded px-5 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
                       canProceed
@@ -942,9 +983,16 @@ export default function EventParametersPage() {
                         : "bg-light-surface-container text-slate-muted border-border-subtle cursor-not-allowed border",
                     )}
                   >
-                    Proceed
-                    <ArrowRight className="h-5 w-5" aria-hidden />
+                    {agentLoading ? "Asking AI…" : "Proceed"}
+                    {!agentLoading && (
+                      <Sparkles className="h-5 w-5" aria-hidden />
+                    )}
                   </button>
+                  {agentError && (
+                    <p className="font-body text-body-sm text-on-error-soft text-center">
+                      {agentError}
+                    </p>
+                  )}
                   {formValid && !aiConnected ? (
                     <p className="font-body text-body-sm text-on-error-soft text-center">
                       Event details look good —{" "}
@@ -958,11 +1006,65 @@ export default function EventParametersPage() {
                     </p>
                   ) : (
                     <p className="font-body text-body-sm text-slate-muted text-center">
-                      {canProceed
-                        ? "Saves your event constraints and continues to vendor options."
-                        : "Complete all mandatory constraints to continue."}
+                      {agentLoading
+                        ? "Sending event context + attachments to your AI provider…"
+                        : canProceed
+                          ? "Sends constraints + files to AI. Reply appears below."
+                          : "Complete all mandatory constraints to continue."}
                     </p>
                   )}
+
+                  <div
+                    ref={agentPanelRef}
+                    className="border-border-subtle bg-canvas-bg mt-1 flex min-h-[160px] flex-col gap-3 rounded-md border p-4"
+                    aria-live="polite"
+                    aria-busy={agentLoading}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Sparkles
+                          className="text-forest-emerald h-4 w-4"
+                          aria-hidden
+                        />
+                        <span className="font-title text-title-md text-slate-ink">
+                          AI answer
+                        </span>
+                      </div>
+                      {aiAgentReply && (
+                        <span className="font-label text-label-sm text-slate-muted">
+                          {aiAgentReply.provider} · {aiAgentReply.model}
+                        </span>
+                      )}
+                    </div>
+
+                    {agentLoading ? (
+                      <p className="font-body text-body-sm text-slate-muted animate-pulse">
+                        Waiting for the model…
+                      </p>
+                    ) : aiAgentReply ? (
+                      <>
+                        <div className="max-h-72 overflow-y-auto">
+                          <AiReplyText
+                            text={displayAiReply(aiAgentReply.reply)}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void router.push("/plan/compare")}
+                          className="bg-light-primary text-light-on-primary font-label text-label-md hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex w-full items-center justify-center gap-2 rounded px-4 py-2.5 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                        >
+                          Continue to vendors
+                          <ArrowRight className="h-4 w-4" aria-hidden />
+                        </button>
+                      </>
+                    ) : (
+                      <p className="font-body text-body-sm text-slate-muted">
+                        After you press Proceed, the AI will estimate how many
+                        pizzas to order and recommend 2 nearby pizzerias.
+                        Continue to vendors compares them using your form.
+                      </p>
+                    )}
+                  </div>
                 </footer>
               </article>
             </aside>
