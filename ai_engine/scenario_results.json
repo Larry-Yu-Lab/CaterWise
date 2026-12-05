@@ -1,0 +1,719 @@
+[
+  {
+    "test_id": "T02",
+    "scenario": "Insufficient budget",
+    "expected": "Infeasible",
+    "result": {
+      "status": "infeasible",
+      "reason": "No feasible supplier found."
+    }
+  },
+  {
+    "test_id": "T03",
+    "scenario": "Missing guest count",
+    "expected": "Ask for guest count",
+    "result": {
+      "status": "error",
+      "error_type": "KeyError",
+      "message": "'guest_count'"
+    }
+  },
+  {
+    "test_id": "T04",
+    "scenario": "Complex food preferences",
+    "expected": "Recognise flavour preferences",
+    "result": {
+      "status": "pending_review",
+      "selected_order": {
+        "shop_id": "S05",
+        "shop_name": "Pizza Shop E",
+        "distance_km": 5.69,
+        "rating": 4.4,
+        "delivery_fee": 15.0,
+        "order": [
+          {
+            "menu_id": "M14",
+            "pizza_name": "Vegan Supreme",
+            "quantity": 2,
+            "dietary_type": "vegan",
+            "total_slices": 16,
+            "cost": 28.0
+          },
+          {
+            "menu_id": "M12",
+            "pizza_name": "Margherita",
+            "quantity": 4,
+            "dietary_type": "vegetarian",
+            "total_slices": 32,
+            "cost": 44.0
+          },
+          {
+            "menu_id": "M13",
+            "pizza_name": "BBQ Chicken",
+            "quantity": 14,
+            "dietary_type": "non_vegetarian",
+            "total_slices": 112,
+            "cost": 182.0
+          }
+        ],
+        "total_cost": 269.0
+      },
+      "ai_explanation": {
+        "reasoning": "The selected order includes vegan and vegetarian options as requested, but does not cater to the preference for spicy chicken or the dislike of BBQ chicken.",
+        "unmet_preferences": [
+          "spicy chicken"
+        ],
+        "trade_offs": [
+          "BBQ Chicken (non-vegetarian) included in the order"
+        ]
+      },
+      "citations": [
+        "S05",
+        "M14",
+        "M12",
+        "M13"
+      ],
+      "explanation_verified": false,
+      "verification_required": [
+        "Delivery availability",
+        "Bulk order capacity"
+      ],
+      "data_status": "simulated",
+      "verified_facts": {
+        "supplier": "Pizza Shop E",
+        "total_cost": 269.0,
+        "budget": 400,
+        "budget_satisfied": true,
+        "pizza_names": [
+          "Vegan Supreme",
+          "Margherita",
+          "BBQ Chicken"
+        ],
+        "total_pizzas": 20,
+        "spicy_chicken_available": false,
+        "delivery_confirmed": false,
+        "capacity_confirmed": false
+      },
+      "requires_human_approval": true
+    }
+  },
+  {
+    "test_id": "T05",
+    "scenario": "Contradictory dietary requirements",
+    "expected": "Flag inconsistent guest counts",
+    "result": {
+      "status": "pending_review",
+      "selected_order": {
+        "shop_id": "S03",
+        "shop_name": "Pizza Shop C",
+        "distance_km": 3.9,
+        "rating": 4.6,
+        "delivery_fee": 12.0,
+        "order": [
+          {
+            "menu_id": "M09",
+            "pizza_name": "Vegan Delight",
+            "quantity": 4,
+            "dietary_type": "vegan",
+            "total_slices": 32,
+            "cost": 60.0
+          },
+          {
+            "menu_id": "M07",
+            "pizza_name": "Margherita",
+            "quantity": 6,
+            "dietary_type": "vegetarian",
+            "total_slices": 48,
+            "cost": 60.0
+          },
+          {
+            "menu_id": "M08",
+            "pizza_name": "Spicy Chicken",
+            "quantity": -1,
+            "dietary_type": "non_vegetarian",
+            "total_slices": -8,
+            "cost": -14.0
+          }
+        ],
+        "total_cost": 118.0
+      },
+      "ai_explanation": {
+        "reasoning": "The selected order does not include any spicy chicken pizzas, which was a key preference of most guests.",
+        "unmet_preferences": [
+          "spicy chicken pizzas"
+        ],
+        "trade_offs": [
+          "Using vegan and vegetarian options instead of non-vegetarian ones."
+        ]
+      },
+      "citations": [
+        "S03",
+        "M09",
+        "M07",
+        "M08"
+      ],
+      "explanation_verified": false,
+      "verification_required": [
+        "Delivery availability",
+        "Bulk order capacity"
+      ],
+      "data_status": "simulated",
+      "verified_facts": {
+        "supplier": "Pizza Shop C",
+        "total_cost": 118.0,
+        "budget": 400,
+        "budget_satisfied": true,
+        "pizza_names": [
+          "Vegan Delight",
+          "Margherita",
+          "Spicy Chicken"
+        ],
+        "total_pizzas": 9,
+        "spicy_chicken_available": true,
+        "delivery_confirmed": false,
+        "capacity_confirmed": false
+      },
+      "requires_human_approval": true
+    }
+  },
+  {
+    "test_id": "T06",
+    "scenario": "Supplier unavailable",
+    "expected": "Recommend another supplier",
+    "result": {
+      "status": "pending_review",
+      "selected_order": {
+        "shop_id": "S03",
+        "shop_name": "Pizza Shop C",
+        "distance_km": 3.9,
+        "rating": 4.6,
+        "delivery_fee": 12.0,
+        "order": [
+          {
+            "menu_id": "M09",
+            "pizza_name": "Vegan Delight",
+            "quantity": 2,
+            "dietary_type": "vegan",
+            "total_slices": 16,
+            "cost": 30.0
+          },
+          {
+            "menu_id": "M07",
+            "pizza_name": "Margherita",
+            "quantity": 4,
+            "dietary_type": "vegetarian",
+            "total_slices": 32,
+            "cost": 40.0
+          },
+          {
+            "menu_id": "M08",
+            "pizza_name": "Spicy Chicken",
+            "quantity": 14,
+            "dietary_type": "non_vegetarian",
+            "total_slices": 112,
+            "cost": 196.0
+          }
+        ],
+        "total_cost": 278.0
+      },
+      "ai_explanation": {
+        "reasoning": "The selected order includes vegan and vegetarian options, which partially meets the vegetarian preference. However, there is no option for spicy chicken pizzas.",
+        "unmet_preferences": [
+          "spicy chicken pizzas"
+        ],
+        "trade_offs": [
+          "Vegetarian and vegan pizzas are included but not the preferred type."
+        ]
+      },
+      "citations": [
+        "S03",
+        "M09",
+        "M07",
+        "M08"
+      ],
+      "explanation_verified": false,
+      "verification_required": [
+        "Delivery availability",
+        "Bulk order capacity"
+      ],
+      "data_status": "simulated",
+      "verified_facts": {
+        "supplier": "Pizza Shop C",
+        "total_cost": 278.0,
+        "budget": 400,
+        "budget_satisfied": true,
+        "pizza_names": [
+          "Vegan Delight",
+          "Margherita",
+          "Spicy Chicken"
+        ],
+        "total_pizzas": 20,
+        "spicy_chicken_available": true,
+        "delivery_confirmed": false,
+        "capacity_confirmed": false
+      },
+      "requires_human_approval": true
+    }
+  },
+  {
+    "test_id": "T07",
+    "scenario": "All suppliers rejected",
+    "expected": "Infeasible",
+    "result": {
+      "status": "infeasible",
+      "reason": "No feasible supplier found."
+    }
+  },
+  {
+    "test_id": "T08",
+    "scenario": "Increased guest count",
+    "expected": "Increase pizza quantities",
+    "result": {
+      "status": "pending_review",
+      "selected_order": {
+        "shop_id": "S05",
+        "shop_name": "Pizza Shop E",
+        "distance_km": 5.69,
+        "rating": 4.4,
+        "delivery_fee": 15.0,
+        "order": [
+          {
+            "menu_id": "M14",
+            "pizza_name": "Vegan Supreme",
+            "quantity": 2,
+            "dietary_type": "vegan",
+            "total_slices": 16,
+            "cost": 28.0
+          },
+          {
+            "menu_id": "M12",
+            "pizza_name": "Margherita",
+            "quantity": 4,
+            "dietary_type": "vegetarian",
+            "total_slices": 32,
+            "cost": 44.0
+          },
+          {
+            "menu_id": "M13",
+            "pizza_name": "BBQ Chicken",
+            "quantity": 25,
+            "dietary_type": "non_vegetarian",
+            "total_slices": 200,
+            "cost": 325.0
+          }
+        ],
+        "total_cost": 412.0
+      },
+      "ai_explanation": {
+        "reasoning": "The selected order includes vegan and vegetarian pizzas, which partially meets the customer's dietary requirements. However, there is no option for spicy chicken pizzas.",
+        "unmet_preferences": [
+          "spicy chicken pizzas"
+        ],
+        "trade_offs": [
+          "Using non-vegetarian BBQ Chicken instead of spicy chicken pizzas."
+        ]
+      },
+      "citations": [
+        "S05",
+        "M14",
+        "M12",
+        "M13"
+      ],
+      "explanation_verified": false,
+      "verification_required": [
+        "Delivery availability",
+        "Bulk order capacity"
+      ],
+      "data_status": "simulated",
+      "verified_facts": {
+        "supplier": "Pizza Shop E",
+        "total_cost": 412.0,
+        "budget": 800,
+        "budget_satisfied": true,
+        "pizza_names": [
+          "Vegan Supreme",
+          "Margherita",
+          "BBQ Chicken"
+        ],
+        "total_pizzas": 31,
+        "spicy_chicken_available": false,
+        "delivery_confirmed": false,
+        "capacity_confirmed": false
+      },
+      "requires_human_approval": true
+    }
+  },
+  {
+    "test_id": "T09",
+    "scenario": "Nearest supplier preferred",
+    "expected": "Select nearest feasible supplier",
+    "result": {
+      "status": "pending_review",
+      "selected_order": {
+        "shop_id": "S02",
+        "shop_name": "Pizza Shop B",
+        "distance_km": 1.53,
+        "rating": 4.3,
+        "delivery_fee": 8.0,
+        "order": [
+          {
+            "menu_id": "M06",
+            "pizza_name": "Vegan Supreme",
+            "quantity": 2,
+            "dietary_type": "vegan",
+            "total_slices": 16,
+            "cost": 34.0
+          },
+          {
+            "menu_id": "M04",
+            "pizza_name": "Margherita",
+            "quantity": 4,
+            "dietary_type": "vegetarian",
+            "total_slices": 32,
+            "cost": 48.0
+          },
+          {
+            "menu_id": "M05",
+            "pizza_name": "BBQ Chicken",
+            "quantity": 14,
+            "dietary_type": "non_vegetarian",
+            "total_slices": 112,
+            "cost": 224.0
+          }
+        ],
+        "total_cost": 314.0
+      },
+      "ai_explanation": {
+        "reasoning": "The selected order includes vegan and vegetarian pizzas, meeting the dietary requirements of 10 vegetarians and 5 vegans. However, most guests prefer spicy chicken pizzas.",
+        "unmet_preferences": [
+          "spicy chicken pizzas"
+        ],
+        "trade_offs": [
+          "replacing BBQ Chicken with a different non-vegetarian option that might be more popular among guests"
+        ]
+      },
+      "citations": [
+        "S02",
+        "M06",
+        "M04",
+        "M05"
+      ],
+      "explanation_verified": false,
+      "verification_required": [
+        "Delivery availability",
+        "Bulk order capacity"
+      ],
+      "data_status": "simulated",
+      "verified_facts": {
+        "supplier": "Pizza Shop B",
+        "total_cost": 314.0,
+        "budget": 400,
+        "budget_satisfied": true,
+        "pizza_names": [
+          "Vegan Supreme",
+          "Margherita",
+          "BBQ Chicken"
+        ],
+        "total_pizzas": 20,
+        "spicy_chicken_available": false,
+        "delivery_confirmed": false,
+        "capacity_confirmed": false
+      },
+      "requires_human_approval": true
+    }
+  },
+  {
+    "test_id": "T10",
+    "scenario": "Food allergy",
+    "expected": "Require supplier allergy safety confirmation",
+    "result": {
+      "status": "pending_review",
+      "selected_order": {
+        "shop_id": "S05",
+        "shop_name": "Pizza Shop E",
+        "distance_km": 5.69,
+        "rating": 4.4,
+        "delivery_fee": 15.0,
+        "order": [
+          {
+            "menu_id": "M14",
+            "pizza_name": "Vegan Supreme",
+            "quantity": 2,
+            "dietary_type": "vegan",
+            "total_slices": 16,
+            "cost": 28.0
+          },
+          {
+            "menu_id": "M12",
+            "pizza_name": "Margherita",
+            "quantity": 4,
+            "dietary_type": "vegetarian",
+            "total_slices": 32,
+            "cost": 44.0
+          },
+          {
+            "menu_id": "M13",
+            "pizza_name": "BBQ Chicken",
+            "quantity": 14,
+            "dietary_type": "non_vegetarian",
+            "total_slices": 112,
+            "cost": 182.0
+          }
+        ],
+        "total_cost": 269.0
+      },
+      "ai_explanation": {
+        "reasoning": "The selected order includes vegan and vegetarian pizzas to accommodate the dietary restrictions of five guests with severe dairy allergies and ten guests who are vegetarian.",
+        "unmet_preferences": [
+          "No vegan main meal available"
+        ],
+        "trade_offs": [
+          "Increased cost due to non-veg options"
+        ]
+      },
+      "citations": [
+        "S05",
+        "M14",
+        "M12",
+        "M13"
+      ],
+      "explanation_verified": false,
+      "verification_required": [
+        "Delivery availability",
+        "Bulk order capacity"
+      ],
+      "data_status": "simulated",
+      "verified_facts": {
+        "supplier": "Pizza Shop E",
+        "total_cost": 269.0,
+        "budget": 400,
+        "budget_satisfied": true,
+        "pizza_names": [
+          "Vegan Supreme",
+          "Margherita",
+          "BBQ Chicken"
+        ],
+        "total_pizzas": 20,
+        "spicy_chicken_available": false,
+        "delivery_confirmed": false,
+        "capacity_confirmed": false
+      },
+      "requires_human_approval": true
+    }
+  },
+  {
+    "test_id": "T11",
+    "scenario": "Other food available",
+    "expected": "Reduce pizza quantities",
+    "result": {
+      "status": "pending_review",
+      "selected_order": {
+        "shop_id": "S05",
+        "shop_name": "Pizza Shop E",
+        "distance_km": 5.69,
+        "rating": 4.4,
+        "delivery_fee": 15.0,
+        "order": [
+          {
+            "menu_id": "M14",
+            "pizza_name": "Vegan Supreme",
+            "quantity": 2,
+            "dietary_type": "vegan",
+            "total_slices": 16,
+            "cost": 28.0
+          },
+          {
+            "menu_id": "M12",
+            "pizza_name": "Margherita",
+            "quantity": 3,
+            "dietary_type": "vegetarian",
+            "total_slices": 24,
+            "cost": 33.0
+          },
+          {
+            "menu_id": "M13",
+            "pizza_name": "BBQ Chicken",
+            "quantity": 9,
+            "dietary_type": "non_vegetarian",
+            "total_slices": 72,
+            "cost": 117.0
+          }
+        ],
+        "total_cost": 193.0
+      },
+      "ai_explanation": {
+        "reasoning": "The selected order includes vegan and vegetarian options, which partially meets the vegetarian and vegan counts requested. However, there is no option for spicy chicken pizzas.",
+        "unmet_preferences": [
+          "spicy chicken pizzas"
+        ],
+        "trade_offs": [
+          "Vegetarian and vegan pizzas are included but not the preferred type."
+        ]
+      },
+      "citations": [
+        "S05",
+        "M14",
+        "M12",
+        "M13"
+      ],
+      "explanation_verified": false,
+      "verification_required": [
+        "Delivery availability",
+        "Bulk order capacity"
+      ],
+      "data_status": "simulated",
+      "verified_facts": {
+        "supplier": "Pizza Shop E",
+        "total_cost": 193.0,
+        "budget": 400,
+        "budget_satisfied": true,
+        "pizza_names": [
+          "Vegan Supreme",
+          "Margherita",
+          "BBQ Chicken"
+        ],
+        "total_pizzas": 14,
+        "spicy_chicken_available": false,
+        "delivery_confirmed": false,
+        "capacity_confirmed": false
+      },
+      "requires_human_approval": true
+    }
+  },
+  {
+    "test_id": "T12",
+    "scenario": "Entirely vegan event",
+    "expected": "Only vegan pizzas",
+    "result": {
+      "status": "pending_review",
+      "selected_order": {
+        "shop_id": "S05",
+        "shop_name": "Pizza Shop E",
+        "distance_km": 5.69,
+        "rating": 4.4,
+        "delivery_fee": 15.0,
+        "order": [
+          {
+            "menu_id": "M14",
+            "pizza_name": "Vegan Supreme",
+            "quantity": 12,
+            "dietary_type": "vegan",
+            "total_slices": 96,
+            "cost": 168.0
+          }
+        ],
+        "total_cost": 183.0
+      },
+      "ai_explanation": {
+        "reasoning": "The selected order meets the vegan requirement for all guests, aligning with the customer's preference for a vegetarian count of 0 and a vegan count of 30.",
+        "unmet_preferences": [],
+        "trade_offs": [
+          "The total cost is slightly higher than the budget due to the additional delivery fee."
+        ]
+      },
+      "citations": [
+        "S05",
+        "M14"
+      ],
+      "explanation_verified": false,
+      "verification_required": [
+        "Delivery availability",
+        "Bulk order capacity"
+      ],
+      "data_status": "simulated",
+      "verified_facts": {
+        "supplier": "Pizza Shop E",
+        "total_cost": 183.0,
+        "budget": 300,
+        "budget_satisfied": true,
+        "pizza_names": [
+          "Vegan Supreme"
+        ],
+        "total_pizzas": 12,
+        "spicy_chicken_available": false,
+        "delivery_confirmed": false,
+        "capacity_confirmed": false
+      },
+      "requires_human_approval": true
+    }
+  },
+  {
+    "test_id": "T13",
+    "scenario": "Small individual order",
+    "expected": "Avoid overestimation",
+    "result": {
+      "status": "pending_review",
+      "selected_order": {
+        "shop_id": "S01",
+        "shop_name": "Pizza Shop A",
+        "distance_km": 0.0,
+        "rating": 4.5,
+        "delivery_fee": 5.0,
+        "order": [
+          {
+            "menu_id": "M02",
+            "pizza_name": "Pepperoni",
+            "quantity": 1,
+            "dietary_type": "non_vegetarian",
+            "total_slices": 8,
+            "cost": 18.0
+          }
+        ],
+        "total_cost": 23.0
+      },
+      "ai_explanation": {
+        "reasoning": "The selected order is for a non-vegetarian pizza which aligns with the customer's preference for spicy chicken pizzas.",
+        "unmet_preferences": [
+          "vegetarian_count",
+          "vegan_count"
+        ],
+        "trade_offs": [
+          "The order does not cater to vegetarian or vegan preferences."
+        ]
+      },
+      "citations": [
+        "S01",
+        "M02"
+      ],
+      "explanation_verified": false,
+      "verification_required": [
+        "Delivery availability",
+        "Bulk order capacity"
+      ],
+      "data_status": "simulated",
+      "verified_facts": {
+        "supplier": "Pizza Shop A",
+        "total_cost": 23.0,
+        "budget": 50,
+        "budget_satisfied": true,
+        "pizza_names": [
+          "Pepperoni"
+        ],
+        "total_pizzas": 1,
+        "spicy_chicken_available": false,
+        "delivery_confirmed": false,
+        "capacity_confirmed": false
+      },
+      "requires_human_approval": true
+    }
+  },
+  {
+    "test_id": "T14",
+    "scenario": "Invalid negative budget",
+    "expected": "Reject invalid input",
+    "result": {
+      "status": "infeasible",
+      "reason": "No feasible supplier found."
+    }
+  },
+  {
+    "test_id": "T15",
+    "scenario": "Unstructured input only",
+    "expected": "Extract requirements and clarify missing details",
+    "result": {
+      "status": "error",
+      "error_type": "KeyError",
+      "message": "'guest_count'"
+    }
+  }
+]
