@@ -1,4 +1,26 @@
-# Django + Next.js Template
+# CaterWise
+
+**CaterWise** is an AI-assisted event catering planner built for **Campus Clash**. It helps event organizers turn hard constraints—headcount, budget ceiling, venue, serving window, and dietary requirements (Gluten-Free, Vegan, Halal, Nut-Free, etc.)—into exact portion calculations, clear vendor trade-off comparisons, and a ready-to-send order plan.
+
+## How It Works (3-Step MVP Flow)
+
+1. **Event Constraints (`EventParametersIntake`)** — Enter guest count, total budget ceiling, venue, serving time, dietary breakdown, and optional context (age group, gender ratio, event duration), or drop an event brief/guest sheet. A live sanity-check panel calculates cost per head and recommended portion volume with buffer in real time.
+2. **Compare Trade-offs (`VendorComparison`)** — View an **AI Fork in the Road** side-by-side comparison (e.g. best dietary fit vs. budget saver), browse all qualifying local vendors sorted by match/cost/ETA, and review an **AI Dietary & Quantity Audit**.
+3. **Vendor Action Plan (`VendorActionPlan`)** — Review the exact line-item order breakdown, fulfillment details (address, phone, order cutoff, portal link), and a **copy-paste order script** ready to send to the caterer or share with your team.
+
+## Repository Structure
+
+| Path / Branch | Purpose |
+| --- | --- |
+| `frontend-mvp/` | Standalone static HTML prototypes for the 3 core MVP screens (see [`frontend-mvp/README.md`](frontend-mvp/README.md)) |
+| `client/` | Next.js (React + Tailwind) frontend application |
+| `server/` | Django REST backend API |
+| `ai_engine/` *(on `ai-backend` branch)* | AI catering recommendation engine notebook, dataset, and evaluation scenarios |
+| `docker/` | Dockerfiles and Nginx configuration for local/production deployments |
+
+---
+
+## Django + Next.js Template
 
 Django + Nextjs Template: Standardised CFC Tech Stack
 
