@@ -1,4 +1,4 @@
-FROM node:20-slim as development-stage
+FROM node:20-slim AS development-stage
 
 # SET WORKING DIRECTORY
 WORKDIR /app
