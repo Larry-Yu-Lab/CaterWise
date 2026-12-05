@@ -1,0 +1,946 @@
+import {
+  AlertTriangle,
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FileText,
+  FolderOpen,
+  Minus,
+  Plus,
+  SlidersHorizontal,
+  Upload,
+  X,
+} from "lucide-react";
+import Head from "next/head";
+import { useRouter } from "next/router";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { AusAddressInput } from "@/components/planning/AusAddressInput";
+import { PlanningShell } from "@/components/planning/PlanningShell";
+import { usePlanning } from "@/context/PlanningContext";
+import { AGE_OPTIONS, DURATION_OPTIONS } from "@/data/mock-plan";
+import { cn } from "@/lib/utils";
+
+function formatDisplayDate(isoDate: string) {
+  if (!isoDate) return "Date";
+  const date = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return date.toLocaleDateString("en-AU", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatDisplayTime(time: string) {
+  if (!time) return "Time";
+  const [hours, minutes] = time.split(":").map(Number);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return time;
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date.toLocaleTimeString("en-AU", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+export default function EventParametersPage() {
+  const router = useRouter();
+  const {
+    draft,
+    setDraft,
+    updateDraft,
+    proceedWithConstraints,
+    ageLabel,
+    durationLabel,
+  } = usePlanning();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showCustomDietary, setShowCustomDietary] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [customCount, setCustomCount] = useState(3);
+  const [dragActive, setDragActive] = useState(false);
+
+  const guestValid = draft.guestCount >= 10;
+  const budgetValid = draft.budget > 0;
+  const locationValid = draft.location.trim().length > 0;
+
+  const dateMissing = draft.eventDate.trim().length === 0;
+  const timeMissing = draft.eventTime.trim().length === 0;
+  const dateInPast = useMemo(() => {
+    if (!draft.eventDate) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const selected = new Date(`${draft.eventDate}T00:00:00`);
+    return selected < today;
+  }, [draft.eventDate]);
+  const datetimeValid = !dateMissing && !timeMissing && !dateInPast;
+
+  const activeDietary = draft.dietary.filter((d) => d.active);
+  const dietaryTotal = activeDietary.reduce((sum, d) => sum + d.count, 0);
+  const dietaryOverGuestCap = activeDietary.some(
+    (d) => d.count > draft.guestCount,
+  );
+  const dietarySumOverGuests = dietaryTotal > draft.guestCount;
+  const dietaryMissingCount = activeDietary.some((d) => d.count < 1);
+  const dietaryValid =
+    activeDietary.length === 0 ||
+    (!dietaryOverGuestCap && !dietarySumOverGuests && !dietaryMissingCount);
+
+  const allValid =
+    guestValid && budgetValid && locationValid && datetimeValid && dietaryValid;
+
+  const costPerHead =
+    draft.guestCount > 0 ? draft.budget / draft.guestCount : 0;
+  const showBudgetWarning =
+    draft.guestCount > 0 && draft.budget > 0 && costPerHead < 14;
+
+  const foodVolume = useMemo(() => {
+    if (draft.guestCount <= 0) return null;
+    const base = Math.round(
+      draft.guestCount * draft.ageFactor * draft.durationFactor,
+    );
+    return Math.round(base / 5) * 5;
+  }, [draft.guestCount, draft.ageFactor, draft.durationFactor]);
+
+  // Keep dietary counts within the current guest count.
+  useEffect(() => {
+    setDraft((prev) => {
+      let changed = false;
+      const dietary = prev.dietary.map((tag) => {
+        if (tag.count <= prev.guestCount) return tag;
+        changed = true;
+        return { ...tag, count: prev.guestCount };
+      });
+      return changed ? { ...prev, dietary } : prev;
+    });
+  }, [draft.guestCount, setDraft]);
+
+  function addFiles(fileList: FileList | null) {
+    if (!fileList?.length) return;
+    const names = Array.from(fileList).map((f) => f.name);
+    setDraft((prev) => ({
+      ...prev,
+      uploadedFiles: [...prev.uploadedFiles, ...names],
+    }));
+  }
+
+  function toggleDietary(id: string) {
+    setDraft((prev) => ({
+      ...prev,
+      dietary: prev.dietary.map((d) => {
+        if (d.id !== id) return d;
+        const nextActive = !d.active;
+        return {
+          ...d,
+          active: nextActive,
+          count: nextActive ? Math.max(d.count, 1) : d.count,
+        };
+      }),
+    }));
+  }
+
+  function updateDietaryCount(id: string, rawCount: number) {
+    const capped = Math.min(
+      Math.max(0, rawCount),
+      Math.max(0, draft.guestCount),
+    );
+    setDraft((prev) => ({
+      ...prev,
+      dietary: prev.dietary.map((d) =>
+        d.id === id ? { ...d, count: capped } : d,
+      ),
+    }));
+  }
+
+  function confirmCustomDietary() {
+    const name = customName.trim();
+    if (!name) return;
+    const count = Math.min(
+      Math.max(1, customCount || 1),
+      Math.max(1, draft.guestCount),
+    );
+    setDraft((prev) => ({
+      ...prev,
+      dietary: [
+        ...prev.dietary,
+        {
+          id: `custom-${Date.now()}`,
+          name,
+          count,
+          active: true,
+        },
+      ],
+    }));
+    setCustomName("");
+    setCustomCount(1);
+    setShowCustomDietary(false);
+  }
+
+  return (
+    <>
+      <Head>
+        <title>Event Parameters — CaterWise</title>
+      </Head>
+      <PlanningShell step={1}>
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-10 sm:px-8">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]">
+            <div className="flex flex-col gap-6">
+              {/* Import dropzone */}
+              <section className="border-border-subtle bg-card-bg flex flex-col gap-3.5 rounded-md border p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Upload
+                      className="text-forest-emerald h-5 w-5"
+                      aria-hidden
+                    />
+                    <h2 className="font-title text-title-md text-slate-ink">
+                      Import Event Brief or Guest Sheet
+                    </h2>
+                  </div>
+                  <span className="border-border-subtle bg-light-surface-container-low font-label text-label-sm text-slate-muted rounded-full border px-2.5 py-0.5">
+                    Optional • Auto-fills fields
+                  </span>
+                </div>
+
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragActive(true);
+                  }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragActive(false);
+                    addFiles(e.dataTransfer.files);
+                  }}
+                  className={cn(
+                    "border-border-strong bg-canvas-bg flex cursor-pointer flex-wrap items-center justify-between gap-4 rounded border border-dashed px-5 py-4 transition-colors",
+                    dragActive && "border-forest-emerald bg-primary-soft",
+                    "hover:border-forest-emerald",
+                  )}
+                >
+                  <div className="flex items-center gap-3.5">
+                    <span className="border-border-subtle bg-card-bg text-slate-muted inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border">
+                      <FileText className="h-5 w-5" aria-hidden />
+                    </span>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-label text-label-md text-slate-ink">
+                        Drop an Excel spreadsheet or Word doc covering the event
+                      </span>
+                      <span className="font-body text-body-sm text-slate-muted">
+                        Supports .xlsx, .csv, .docx, and .pdf
+                      </span>
+                    </div>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls,.csv,.doc,.docx,.pdf"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) => {
+                      addFiles(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      fileInputRef.current?.click();
+                    }}
+                    className="border-border-strong bg-card-bg font-label text-label-md text-slate-ink hover:bg-light-surface-container-low focus-visible:ring-forest-emerald inline-flex shrink-0 items-center gap-1.5 rounded border px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <FolderOpen
+                      className="text-slate-muted h-4 w-4"
+                      aria-hidden
+                    />
+                    Select Files
+                  </button>
+                </div>
+
+                {draft.uploadedFiles.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {draft.uploadedFiles.map((name) => (
+                      <span
+                        key={name}
+                        className="bg-primary-soft border-forest-emerald text-on-primary-soft font-label text-label-sm inline-flex items-center gap-2 rounded-full border py-1.5 pr-2 pl-3"
+                      >
+                        <CheckCircle2
+                          className="text-forest-emerald h-3.5 w-3.5"
+                          aria-hidden
+                        />
+                        {name}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${name}`}
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              uploadedFiles: prev.uploadedFiles.filter(
+                                (f) => f !== name,
+                              ),
+                            }))
+                          }
+                          className="hover:bg-card-bg inline-flex h-4 w-4 items-center justify-center rounded-full"
+                        >
+                          <X className="h-3 w-3" aria-hidden />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Constraints form */}
+              <article className="border-border-subtle bg-card-bg flex flex-col gap-6 rounded-md border p-6 sm:p-8">
+                <header className="border-border-subtle flex flex-col gap-1.5 border-b pb-5">
+                  <h1 className="font-headline text-headline-lg text-slate-ink text-balance">
+                    Set Your Hard Constraints
+                  </h1>
+                  <p className="font-body text-body-md text-slate-muted">
+                    Required to calculate exact quantities and filter local
+                    vendors.
+                  </p>
+                </header>
+
+                <form
+                  className="flex flex-col gap-6"
+                  onSubmit={(e) => e.preventDefault()}
+                  noValidate
+                >
+                  <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+                    {/* Guest count */}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="flex items-center justify-between">
+                        <span className="font-label text-label-md text-slate-ink">
+                          Guest Count
+                        </span>
+                        {guestValid && (
+                          <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
+                            <CheckCircle2
+                              className="text-forest-emerald h-3.5 w-3.5"
+                              aria-hidden
+                            />
+                            Valid
+                          </span>
+                        )}
+                      </label>
+                      <div className="border-border-subtle focus-within:border-forest-emerald focus-within:ring-forest-emerald bg-card-bg flex items-center rounded border transition-colors focus-within:ring-1">
+                        <button
+                          type="button"
+                          aria-label="Decrease guest count"
+                          onClick={() =>
+                            updateDraft({
+                              guestCount: Math.max(0, draft.guestCount - 1),
+                            })
+                          }
+                          className="text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low border-border-subtle inline-flex h-10 w-10 items-center justify-center rounded-l border-r"
+                        >
+                          <Minus className="h-4 w-4" aria-hidden />
+                        </button>
+                        <div className="flex flex-1 items-center justify-center gap-1.5 px-3">
+                          <input
+                            type="number"
+                            min={1}
+                            max={5000}
+                            value={draft.guestCount}
+                            onChange={(e) =>
+                              updateDraft({
+                                guestCount: parseInt(e.target.value, 10) || 0,
+                              })
+                            }
+                            className="font-body text-body-md text-slate-ink w-16 border-0 bg-transparent p-0 text-center font-medium tabular-nums focus:ring-0 focus:outline-none"
+                          />
+                          <span className="font-body text-body-sm text-slate-muted">
+                            guests
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Increase guest count"
+                          onClick={() =>
+                            updateDraft({ guestCount: draft.guestCount + 1 })
+                          }
+                          className="text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low border-border-subtle inline-flex h-10 w-10 items-center justify-center rounded-r border-l"
+                        >
+                          <Plus className="h-4 w-4" aria-hidden />
+                        </button>
+                      </div>
+                      <span className="font-body text-body-sm text-slate-muted">
+                        Minimum 10 guests for local catering delivery.
+                      </span>
+                      {!guestValid && (
+                        <span
+                          role="alert"
+                          className="font-body text-body-sm text-error"
+                        >
+                          Enter at least 10 guests to calculate portions.
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Budget */}
+                    <div className="flex flex-col gap-1.5">
+                      <label className="flex items-center justify-between">
+                        <span className="font-label text-label-md text-slate-ink">
+                          Total Budget Ceiling
+                        </span>
+                        {budgetValid && (
+                          <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
+                            <CheckCircle2
+                              className="text-forest-emerald h-3.5 w-3.5"
+                              aria-hidden
+                            />
+                            Valid
+                          </span>
+                        )}
+                      </label>
+                      <div
+                        className={cn(
+                          "bg-card-bg relative flex items-center rounded border transition-colors focus-within:ring-1",
+                          budgetValid
+                            ? "border-border-subtle focus-within:border-forest-emerald focus-within:ring-forest-emerald"
+                            : "border-error focus-within:border-error focus-within:ring-error",
+                        )}
+                      >
+                        <span className="font-body text-body-md text-slate-muted pr-1 pl-3.5 font-medium select-none">
+                          $
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={
+                            draft.budget > 0
+                              ? draft.budget.toLocaleString()
+                              : ""
+                          }
+                          placeholder="e.g. 1,200"
+                          onChange={(e) => {
+                            const cleaned = e.target.value.replace(
+                              /[^0-9.]/g,
+                              "",
+                            );
+                            updateDraft({
+                              budget: cleaned ? parseFloat(cleaned) : 0,
+                            });
+                          }}
+                          className="font-body text-body-md text-slate-ink placeholder:text-slate-muted w-full border-0 bg-transparent py-2.5 pr-3.5 pl-1 font-medium tabular-nums focus:ring-0 focus:outline-none"
+                        />
+                      </div>
+                      <span className="font-body text-body-sm text-slate-muted">
+                        Includes food, packaging, and local delivery fees.
+                      </span>
+                      {!budgetValid && (
+                        <span
+                          role="alert"
+                          className="font-body text-body-sm text-error"
+                        >
+                          Enter a total budget ceiling to filter vendors.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+                    {/* Location */}
+                    <label className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-label text-label-md text-slate-ink">
+                          Event Location / Venue Address
+                        </span>
+                        {locationValid && (
+                          <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
+                            <CheckCircle2
+                              className="text-forest-emerald h-3.5 w-3.5"
+                              aria-hidden
+                            />
+                            Valid
+                          </span>
+                        )}
+                      </div>
+                      <AusAddressInput
+                        value={draft.location}
+                        valid={locationValid}
+                        onChange={(location) => updateDraft({ location })}
+                      />
+                      <span className="font-body text-body-sm text-slate-muted">
+                        Search and select an Australian address to verify vendor
+                        delivery radius.
+                      </span>
+                      {!locationValid && (
+                        <span
+                          role="alert"
+                          className="font-body text-body-sm text-error"
+                        >
+                          Enter a venue address to check local logistics.
+                        </span>
+                      )}
+                    </label>
+
+                    {/* Date / time */}
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-label text-label-md text-slate-ink">
+                          Event Date & Serving Time Window
+                        </span>
+                        {datetimeValid && (
+                          <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
+                            <CheckCircle2
+                              className="text-forest-emerald h-3.5 w-3.5"
+                              aria-hidden
+                            />
+                            Valid
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="relative flex items-center">
+                          <Calendar
+                            className="text-slate-muted pointer-events-none absolute left-3 h-4 w-4"
+                            aria-hidden
+                          />
+                          <input
+                            type="date"
+                            aria-label="Event Date"
+                            value={draft.eventDate}
+                            onChange={(e) =>
+                              updateDraft({ eventDate: e.target.value })
+                            }
+                            className={cn(
+                              "font-body text-body-md text-slate-ink bg-card-bg w-full rounded border py-2.5 pr-3 pl-9 tabular-nums transition-colors focus:ring-1 focus:outline-none",
+                              dateMissing || dateInPast
+                                ? "border-error focus:border-error focus:ring-error"
+                                : "border-border-subtle focus:border-forest-emerald focus:ring-forest-emerald",
+                            )}
+                          />
+                        </div>
+                        <div className="relative flex items-center">
+                          <Clock
+                            className="text-slate-muted pointer-events-none absolute left-3 h-4 w-4"
+                            aria-hidden
+                          />
+                          <input
+                            type="time"
+                            aria-label="Serving Time Window"
+                            value={draft.eventTime}
+                            onChange={(e) =>
+                              updateDraft({ eventTime: e.target.value })
+                            }
+                            className={cn(
+                              "font-body text-body-md text-slate-ink bg-card-bg w-full rounded border py-2.5 pr-3 pl-9 tabular-nums transition-colors focus:ring-1 focus:outline-none",
+                              timeMissing
+                                ? "border-error focus:border-error focus:ring-error"
+                                : "border-border-subtle focus:border-forest-emerald focus:ring-forest-emerald",
+                            )}
+                          />
+                        </div>
+                      </div>
+                      <span className="font-body text-body-sm text-slate-muted">
+                        30-minute arrival buffer added automatically.
+                      </span>
+                      {dateMissing && (
+                        <span
+                          role="alert"
+                          className="font-body text-body-sm text-error"
+                        >
+                          Choose an event date.
+                        </span>
+                      )}
+                      {!dateMissing && dateInPast && (
+                        <span
+                          role="alert"
+                          className="font-body text-body-sm text-error"
+                        >
+                          Event date must be today or in the future.
+                        </span>
+                      )}
+                      {timeMissing && (
+                        <span
+                          role="alert"
+                          className="font-body text-body-sm text-error"
+                        >
+                          Choose a serving time window.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Dietary */}
+                  <div className="border-border-subtle flex flex-col gap-2.5 border-t pt-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label text-label-md text-slate-ink">
+                        Dietary Requirements
+                      </span>
+                      <span className="font-body text-body-sm text-slate-muted tabular-nums">
+                        {dietaryTotal} tagged guests across{" "}
+                        {activeDietary.length} requirement
+                        {activeDietary.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-2.5">
+                      {draft.dietary.map((tag) => (
+                        <div
+                          key={tag.id}
+                          className="flex flex-wrap items-center gap-2.5"
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={tag.active}
+                            onClick={() => toggleDietary(tag.id)}
+                            className={cn(
+                              "font-label text-label-md focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                              tag.active
+                                ? "bg-primary-soft border-forest-emerald text-on-primary-soft border"
+                                : "bg-card-bg border-border-subtle text-slate-ink hover:bg-light-surface-container-low border",
+                            )}
+                          >
+                            {tag.active && (
+                              <CheckCircle2
+                                className="text-forest-emerald h-4 w-4"
+                                aria-hidden
+                              />
+                            )}
+                            <span>{tag.name}</span>
+                          </button>
+
+                          {tag.active && (
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="number"
+                                min={1}
+                                max={draft.guestCount}
+                                value={tag.count || ""}
+                                onChange={(e) =>
+                                  updateDietaryCount(
+                                    tag.id,
+                                    parseInt(e.target.value, 10) || 0,
+                                  )
+                                }
+                                aria-label={`${tag.name} guest count`}
+                                className={cn(
+                                  "font-body text-body-sm text-slate-ink bg-card-bg w-20 rounded border px-3 py-1.5 tabular-nums focus:ring-1 focus:outline-none",
+                                  tag.count > draft.guestCount || tag.count < 1
+                                    ? "border-error focus:border-error focus:ring-error"
+                                    : "border-border-subtle focus:border-forest-emerald focus:ring-forest-emerald",
+                                )}
+                              />
+                              <span className="font-body text-body-sm text-slate-muted">
+                                of {draft.guestCount} guests
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowCustomDietary((v) => !v)}
+                        className="bg-card-bg border-border-strong font-label text-label-md text-slate-muted hover:text-slate-ink hover:border-slate-ink focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded-full border border-dashed px-3.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden />
+                        Add Dietary
+                      </button>
+                    </div>
+
+                    {showCustomDietary && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          placeholder="e.g., Dairy-Free"
+                          value={customName}
+                          onChange={(e) => setCustomName(e.target.value)}
+                          className="border-border-subtle font-body text-body-sm text-slate-ink focus:border-forest-emerald focus:ring-forest-emerald bg-card-bg w-44 rounded border px-3 py-1.5 focus:ring-1 focus:outline-none"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          max={draft.guestCount}
+                          value={customCount}
+                          onChange={(e) =>
+                            setCustomCount(
+                              Math.min(
+                                Math.max(1, parseInt(e.target.value, 10) || 1),
+                                Math.max(1, draft.guestCount),
+                              ),
+                            )
+                          }
+                          aria-label="Guest count for dietary tag"
+                          className="border-border-subtle font-body text-body-sm text-slate-ink focus:border-forest-emerald focus:ring-forest-emerald bg-card-bg w-20 rounded border px-3 py-1.5 tabular-nums focus:ring-1 focus:outline-none"
+                        />
+                        <span className="font-body text-body-sm text-slate-muted">
+                          of {draft.guestCount} guests
+                        </span>
+                        <button
+                          type="button"
+                          onClick={confirmCustomDietary}
+                          className="bg-light-primary text-light-on-primary font-label text-label-sm rounded px-3 py-1.5"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    )}
+
+                    {dietaryMissingCount && (
+                      <span
+                        role="alert"
+                        className="font-body text-body-sm text-error"
+                      >
+                        Enter at least 1 guest for each selected dietary
+                        requirement.
+                      </span>
+                    )}
+                    {dietaryOverGuestCap && (
+                      <span
+                        role="alert"
+                        className="font-body text-body-sm text-error"
+                      >
+                        Each dietary count cannot exceed the total guest count (
+                        {draft.guestCount}).
+                      </span>
+                    )}
+                    {dietarySumOverGuests && (
+                      <span
+                        role="alert"
+                        className="font-body text-body-sm text-error"
+                      >
+                        Combined dietary guests ({dietaryTotal}) cannot exceed
+                        total guest count ({draft.guestCount}).
+                      </span>
+                    )}
+                  </div>
+                </form>
+              </article>
+
+              {/* Optional accordion */}
+              <details
+                open
+                className="border-border-subtle bg-card-bg group rounded-md border"
+              >
+                <summary className="hover:bg-light-surface-container-low focus-visible:ring-forest-emerald flex cursor-pointer list-none items-center justify-between rounded-md px-6 py-4 transition-colors select-none focus-visible:ring-2 focus-visible:outline-none">
+                  <div className="flex items-center gap-2.5">
+                    <SlidersHorizontal
+                      className="text-slate-muted h-5 w-5"
+                      aria-hidden
+                    />
+                    <span className="font-title text-title-md text-slate-ink">
+                      Optional Context (Improves Portion Accuracy)
+                    </span>
+                  </div>
+                  <span className="text-slate-muted transition-transform group-open:rotate-180">
+                    ▾
+                  </span>
+                </summary>
+                <div className="border-border-subtle grid grid-cols-1 items-end gap-5 border-t px-6 pt-4 pb-6 md:grid-cols-3">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="font-label text-label-sm text-slate-muted">
+                      Age Group
+                    </span>
+                    <select
+                      value={draft.ageFactor}
+                      onChange={(e) =>
+                        updateDraft({ ageFactor: parseFloat(e.target.value) })
+                      }
+                      className="border-border-subtle font-body text-body-sm text-slate-ink focus:border-forest-emerald focus:ring-forest-emerald bg-card-bg w-full rounded border px-3 py-2 focus:ring-1 focus:outline-none"
+                    >
+                      {AGE_OPTIONS.map((opt) => (
+                        <option key={opt.label} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label text-label-sm text-slate-muted">
+                        Gender Ratio
+                      </span>
+                      <span className="font-label text-label-sm text-slate-ink tabular-nums">
+                        {draft.genderMalePct}% M / {100 - draft.genderMalePct}%
+                        F
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={draft.genderMalePct}
+                      onChange={(e) =>
+                        updateDraft({
+                          genderMalePct: parseInt(e.target.value, 10),
+                        })
+                      }
+                      aria-label="Male to female guest ratio"
+                      className="bg-light-surface-container accent-forest-emerald h-1.5 w-full cursor-pointer appearance-none rounded-full"
+                    />
+                  </div>
+
+                  <label className="flex flex-col gap-1.5">
+                    <span className="font-label text-label-sm text-slate-muted">
+                      Event Duration
+                    </span>
+                    <select
+                      value={draft.durationFactor}
+                      onChange={(e) =>
+                        updateDraft({
+                          durationFactor: parseFloat(e.target.value),
+                        })
+                      }
+                      className="border-border-subtle font-body text-body-sm text-slate-ink focus:border-forest-emerald focus:ring-forest-emerald bg-card-bg w-full rounded border px-3 py-2 focus:ring-1 focus:outline-none"
+                    >
+                      {DURATION_OPTIONS.map((opt) => (
+                        <option key={opt.label} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </details>
+            </div>
+
+            {/* Live sanity check */}
+            <aside className="lg:sticky lg:top-24">
+              <article className="border-border-subtle bg-card-bg flex flex-col gap-5 rounded-md border p-6">
+                <header className="border-border-subtle flex items-center justify-between border-b pb-4">
+                  <div className="flex flex-col gap-0.5">
+                    <h2 className="font-headline text-headline-md text-slate-ink">
+                      Live Sanity Check
+                    </h2>
+                    <p className="font-body text-body-sm text-slate-muted">
+                      Real-time portion & budget baseline
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "font-label text-label-sm inline-flex items-center gap-1 rounded-full px-2.5 py-1",
+                      allValid
+                        ? "bg-primary-soft text-on-primary-soft"
+                        : "bg-warning-soft text-on-warning-soft",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "h-1.5 w-1.5 rounded-full",
+                        allValid ? "bg-forest-emerald" : "bg-warm-amber",
+                      )}
+                      aria-hidden
+                    />
+                    {allValid ? "Ready" : "Incomplete"}
+                  </span>
+                </header>
+
+                <div className="flex flex-col gap-4">
+                  <div className="bg-canvas-bg border-border-subtle flex flex-col gap-1 rounded border p-4">
+                    <span className="font-label text-label-sm text-slate-muted">
+                      Estimated Cost Per Head
+                    </span>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-headline text-headline-lg text-slate-ink tabular-nums">
+                        {draft.guestCount > 0 && draft.budget > 0
+                          ? `$${costPerHead.toFixed(2)}/guest`
+                          : "—"}
+                      </span>
+                      <span className="font-body text-body-sm text-slate-muted tabular-nums">
+                        {draft.guestCount > 0 && draft.budget > 0
+                          ? `$${draft.budget.toLocaleString()} ÷ ${draft.guestCount}`
+                          : "Incomplete constraints"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-canvas-bg border-border-subtle flex flex-col gap-1 rounded border p-4">
+                    <span className="font-label text-label-sm text-slate-muted">
+                      Recommended Total Food Volume
+                    </span>
+                    <span className="font-title text-title-md text-slate-ink tabular-nums">
+                      {foodVolume != null
+                        ? `~${foodVolume} portions + 15% buffer`
+                        : "—"}
+                    </span>
+                    <span className="font-body text-body-sm text-slate-muted">
+                      Calibrated for {ageLabel} · {durationLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {showBudgetWarning && (
+                  <div className="bg-warning-soft border-warning-border flex items-start gap-2.5 rounded border p-3.5">
+                    <AlertTriangle
+                      className="text-warm-amber mt-0.5 h-5 w-5 shrink-0"
+                      aria-hidden
+                    />
+                    <p className="font-body text-body-sm text-on-warning-soft">
+                      Per-head budget below $14.00 may restrict hot-tray
+                      delivery options.
+                    </p>
+                  </div>
+                )}
+
+                <div className="border-border-subtle flex flex-col gap-2.5 border-t pt-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-body text-body-sm text-slate-muted">
+                      Venue & Serving
+                    </span>
+                    <span className="font-label text-label-sm text-slate-ink text-right tabular-nums">
+                      {draft.location || "No venue"} ·{" "}
+                      {formatDisplayDate(draft.eventDate)},{" "}
+                      {formatDisplayTime(draft.eventTime)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-body text-body-sm text-slate-muted">
+                      Dietary Allocations
+                    </span>
+                    <span className="font-label text-label-sm text-slate-ink tabular-nums">
+                      {dietaryTotal} tagged ({activeDietary.length} diet
+                      {activeDietary.length === 1 ? "" : "s"})
+                    </span>
+                  </div>
+                </div>
+
+                <footer className="flex flex-col gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={!allValid}
+                    onClick={() => {
+                      proceedWithConstraints();
+                      void router.push("/plan/compare");
+                    }}
+                    className={cn(
+                      "font-label text-label-lg focus-visible:ring-forest-emerald inline-flex w-full items-center justify-center gap-2 rounded px-5 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+                      allValid
+                        ? "bg-light-primary text-light-on-primary hover:bg-on-primary-soft"
+                        : "bg-light-surface-container text-slate-muted border-border-subtle cursor-not-allowed border",
+                    )}
+                  >
+                    Proceed
+                    <ArrowRight className="h-5 w-5" aria-hidden />
+                  </button>
+                  <p className="font-body text-body-sm text-slate-muted text-center">
+                    {allValid
+                      ? "Saves your event constraints and continues to vendor options."
+                      : "Complete all mandatory constraints to continue."}
+                  </p>
+                </footer>
+              </article>
+            </aside>
+          </div>
+        </main>
+      </PlanningShell>
+    </>
+  );
+}
