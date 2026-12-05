@@ -13,11 +13,13 @@ import {
   X,
 } from "lucide-react";
 import Head from "next/head";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AusAddressInput } from "@/components/planning/AusAddressInput";
 import { PlanningShell } from "@/components/planning/PlanningShell";
+import { useAiSettings } from "@/context/AiSettingsContext";
 import { usePlanning } from "@/context/PlanningContext";
 import { AGE_OPTIONS, DURATION_OPTIONS } from "@/data/mock-plan";
 import { cn } from "@/lib/utils";
@@ -52,13 +54,15 @@ export default function EventParametersPage() {
     setDraft,
     updateDraft,
     proceedWithConstraints,
+    clearAllData,
     ageLabel,
     durationLabel,
   } = usePlanning();
+  const { connected: aiConnected } = useAiSettings();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showCustomDietary, setShowCustomDietary] = useState(false);
   const [customName, setCustomName] = useState("");
-  const [customCount, setCustomCount] = useState(3);
+  const [customCount, setCustomCount] = useState(1);
   const [dragActive, setDragActive] = useState(false);
 
   const guestValid = draft.guestCount >= 10;
@@ -87,8 +91,9 @@ export default function EventParametersPage() {
     activeDietary.length === 0 ||
     (!dietaryOverGuestCap && !dietarySumOverGuests && !dietaryMissingCount);
 
-  const allValid =
+  const formValid =
     guestValid && budgetValid && locationValid && datetimeValid && dietaryValid;
+  const canProceed = formValid && aiConnected;
 
   const costPerHead =
     draft.guestCount > 0 ? draft.budget / draft.guestCount : 0;
@@ -304,9 +309,24 @@ export default function EventParametersPage() {
               {/* Constraints form */}
               <article className="border-border-subtle bg-card-bg flex flex-col gap-6 rounded-md border p-6 sm:p-8">
                 <header className="border-border-subtle flex flex-col gap-1.5 border-b pb-5">
-                  <h1 className="font-headline text-headline-lg text-slate-ink text-balance">
-                    Set Your Hard Constraints
-                  </h1>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <h1 className="font-headline text-headline-lg text-slate-ink text-balance">
+                      Set Your Hard Constraints
+                    </h1>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearAllData();
+                        setShowCustomDietary(false);
+                        setCustomName("");
+                        setCustomCount(1);
+                        setDragActive(false);
+                      }}
+                      className="border-border-subtle bg-card-bg font-label text-label-md text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low focus-visible:ring-forest-emerald inline-flex shrink-0 items-center rounded border px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      Clear all
+                    </button>
+                  </div>
                   <p className="font-body text-body-md text-slate-muted">
                     Required to calculate exact quantities and filter local
                     vendors.
@@ -588,11 +608,11 @@ export default function EventParametersPage() {
                       </span>
                     </div>
 
-                    <div className="flex flex-col gap-2.5">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                       {draft.dietary.map((tag) => (
                         <div
                           key={tag.id}
-                          className="flex flex-wrap items-center gap-2.5"
+                          className="inline-flex items-center gap-2"
                         >
                           <button
                             type="button"
@@ -615,36 +635,31 @@ export default function EventParametersPage() {
                           </button>
 
                           {tag.active && (
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="number"
-                                min={1}
-                                max={draft.guestCount}
-                                value={tag.count || ""}
-                                onChange={(e) =>
-                                  updateDietaryCount(
-                                    tag.id,
-                                    parseInt(e.target.value, 10) || 0,
-                                  )
-                                }
-                                aria-label={`${tag.name} guest count`}
-                                className={cn(
-                                  "font-body text-body-sm text-slate-ink bg-card-bg w-20 rounded border px-3 py-1.5 tabular-nums focus:ring-1 focus:outline-none",
-                                  tag.count > draft.guestCount || tag.count < 1
-                                    ? "border-error focus:border-error focus:ring-error"
-                                    : "border-border-subtle focus:border-forest-emerald focus:ring-forest-emerald",
-                                )}
-                              />
-                              <span className="font-body text-body-sm text-slate-muted">
-                                of {draft.guestCount} guests
-                              </span>
-                            </div>
+                            <input
+                              type="number"
+                              min={1}
+                              max={draft.guestCount}
+                              value={tag.count || ""}
+                              onChange={(e) =>
+                                updateDietaryCount(
+                                  tag.id,
+                                  parseInt(e.target.value, 10) || 0,
+                                )
+                              }
+                              aria-label={`${tag.name} guest count`}
+                              title={`Max ${draft.guestCount} guests`}
+                              placeholder="0"
+                              className={cn(
+                                "font-body text-body-sm text-slate-ink bg-card-bg h-8 w-14 shrink-0 rounded border px-2 text-center tabular-nums focus:ring-1 focus:outline-none",
+                                tag.count > draft.guestCount || tag.count < 1
+                                  ? "border-error focus:border-error focus:ring-error"
+                                  : "border-border-subtle focus:border-forest-emerald focus:ring-forest-emerald",
+                              )}
+                            />
                           )}
                         </div>
                       ))}
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => setShowCustomDietary((v) => !v)}
@@ -827,7 +842,7 @@ export default function EventParametersPage() {
                   <span
                     className={cn(
                       "font-label text-label-sm inline-flex items-center gap-1 rounded-full px-2.5 py-1",
-                      allValid
+                      formValid
                         ? "bg-primary-soft text-on-primary-soft"
                         : "bg-warning-soft text-on-warning-soft",
                     )}
@@ -835,11 +850,11 @@ export default function EventParametersPage() {
                     <span
                       className={cn(
                         "h-1.5 w-1.5 rounded-full",
-                        allValid ? "bg-forest-emerald" : "bg-warm-amber",
+                        formValid ? "bg-forest-emerald" : "bg-warm-amber",
                       )}
                       aria-hidden
                     />
-                    {allValid ? "Ready" : "Incomplete"}
+                    {formValid ? "Ready" : "Incomplete"}
                   </span>
                 </header>
 
@@ -915,14 +930,14 @@ export default function EventParametersPage() {
                 <footer className="flex flex-col gap-2 pt-2">
                   <button
                     type="button"
-                    disabled={!allValid}
+                    disabled={!canProceed}
                     onClick={() => {
                       proceedWithConstraints();
                       void router.push("/plan/compare");
                     }}
                     className={cn(
                       "font-label text-label-lg focus-visible:ring-forest-emerald inline-flex w-full items-center justify-center gap-2 rounded px-5 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
-                      allValid
+                      canProceed
                         ? "bg-light-primary text-light-on-primary hover:bg-on-primary-soft"
                         : "bg-light-surface-container text-slate-muted border-border-subtle cursor-not-allowed border",
                     )}
@@ -930,11 +945,24 @@ export default function EventParametersPage() {
                     Proceed
                     <ArrowRight className="h-5 w-5" aria-hidden />
                   </button>
-                  <p className="font-body text-body-sm text-slate-muted text-center">
-                    {allValid
-                      ? "Saves your event constraints and continues to vendor options."
-                      : "Complete all mandatory constraints to continue."}
-                  </p>
+                  {formValid && !aiConnected ? (
+                    <p className="font-body text-body-sm text-on-error-soft text-center">
+                      Event details look good —{" "}
+                      <Link
+                        href="/settings/ai"
+                        className="font-label text-label-md underline underline-offset-2"
+                      >
+                        Setup AI
+                      </Link>{" "}
+                      to continue.
+                    </p>
+                  ) : (
+                    <p className="font-body text-body-sm text-slate-muted text-center">
+                      {canProceed
+                        ? "Saves your event constraints and continues to vendor options."
+                        : "Complete all mandatory constraints to continue."}
+                    </p>
+                  )}
                 </footer>
               </article>
             </aside>

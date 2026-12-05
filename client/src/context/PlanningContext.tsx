@@ -34,27 +34,52 @@ export type PlanningDraft = EventConstraints & {
   uploadedFiles: string[];
 };
 
-const STORAGE_KEY = "caterwise-planning-draft-v4";
+/** Full payload prepared for the AI agent after Proceed. */
+export type AiAgentPayload = EventConstraints & {
+  uploadedFiles: string[];
+  ageLabel: string;
+  durationLabel: string;
+  submittedAt: string;
+};
+
+const STORAGE_KEY = "caterwise-planning-draft-v5";
 const SUBMITTED_KEY = "caterwise-submitted-constraints-v1";
+const AI_PAYLOAD_KEY = "caterwise-ai-agent-payload-v1";
+
+function freshDietary(): DietaryTag[] {
+  return DEFAULT_DIETARY.map((tag) => ({ ...tag }));
+}
 
 const defaultConstraints: EventConstraints = {
-  guestCount: 75,
+  guestCount: 20,
   budget: 0,
   location: "",
   eventDate: "",
   eventTime: "",
-  dietary: DEFAULT_DIETARY,
+  dietary: freshDietary(),
   ageFactor: AGE_OPTIONS[0].value,
   genderMalePct: 60,
   durationFactor: DURATION_OPTIONS[0].value,
 };
 
-const defaultDraft: PlanningDraft = {
-  ...defaultConstraints,
-  selectedVendorId: "swan-river",
-  selectedVendorLabel: "Swan River Kitchen & Co. (Option A)",
-  uploadedFiles: [],
-};
+function createFreshDraft(): PlanningDraft {
+  return {
+    guestCount: 20,
+    budget: 0,
+    location: "",
+    eventDate: "",
+    eventTime: "",
+    dietary: freshDietary(),
+    ageFactor: AGE_OPTIONS[0].value,
+    genderMalePct: 60,
+    durationFactor: DURATION_OPTIONS[0].value,
+    selectedVendorId: null,
+    selectedVendorLabel: null,
+    uploadedFiles: [],
+  };
+}
+
+const defaultDraft: PlanningDraft = createFreshDraft();
 
 function normalizeConstraints(
   raw: Partial<EventConstraints>,
@@ -67,7 +92,7 @@ function normalizeConstraints(
     merged.eventTime = "";
   }
   if (!Array.isArray(merged.dietary)) {
-    merged.dietary = DEFAULT_DIETARY;
+    merged.dietary = freshDietary();
   }
   return merged;
 }
@@ -114,12 +139,14 @@ type PlanningContextValue = {
   draft: PlanningDraft;
   /** Snapshot saved when the user clicks Proceed — use this on later steps. */
   submittedConstraints: EventConstraints | null;
+  /** Full AI-ready payload (constraints + files + labels). */
+  aiAgentPayload: AiAgentPayload | null;
   setDraft: (updater: (prev: PlanningDraft) => PlanningDraft) => void;
   updateDraft: (partial: Partial<PlanningDraft>) => void;
-  /** Commit Guest Count → Event Duration into submittedConstraints. */
-  proceedWithConstraints: () => EventConstraints;
-  draftSavedVisible: boolean;
-  saveDraft: () => void;
+  /** Commit form state + attached files for the AI agent, then continue. */
+  proceedWithConstraints: () => AiAgentPayload;
+  /** Reset form fields and wipe planning keys from localStorage. */
+  clearAllData: () => void;
   ageLabel: string;
   durationLabel: string;
   activeDietary: DietaryTag[];
@@ -151,16 +178,30 @@ function loadSubmitted(): EventConstraints | null {
   }
 }
 
+function loadAiPayload(): AiAgentPayload | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AI_PAYLOAD_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as AiAgentPayload;
+  } catch {
+    return null;
+  }
+}
+
 export function PlanningProvider({ children }: { children: ReactNode }) {
   const [draft, setDraftState] = useState<PlanningDraft>(defaultDraft);
   const [submittedConstraints, setSubmittedConstraints] =
     useState<EventConstraints | null>(null);
+  const [aiAgentPayload, setAiAgentPayload] = useState<AiAgentPayload | null>(
+    null,
+  );
   const [hydrated, setHydrated] = useState(false);
-  const [draftSavedVisible, setDraftSavedVisible] = useState(false);
 
   useEffect(() => {
     setDraftState(loadDraft());
     setSubmittedConstraints(loadSubmitted());
+    setAiAgentPayload(loadAiPayload());
     setHydrated(true);
   }, []);
 
@@ -179,6 +220,16 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
     }
   }, [submittedConstraints, hydrated]);
 
+  useEffect(() => {
+    if (!hydrated) return;
+    if (aiAgentPayload) {
+      window.localStorage.setItem(
+        AI_PAYLOAD_KEY,
+        JSON.stringify(aiAgentPayload),
+      );
+    }
+  }, [aiAgentPayload, hydrated]);
+
   const setDraft = useCallback(
     (updater: (prev: PlanningDraft) => PlanningDraft) => {
       setDraftState(updater);
@@ -190,28 +241,50 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
     setDraftState((prev) => ({ ...prev, ...partial }));
   }, []);
 
-  const saveDraft = useCallback(() => {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
-    setDraftSavedVisible(true);
-    window.setTimeout(() => setDraftSavedVisible(false), 2500);
-  }, [draft]);
-
-  const proceedWithConstraints = useCallback(() => {
-    const snapshot = pickConstraints(draft);
-    setSubmittedConstraints(snapshot);
-    window.localStorage.setItem(SUBMITTED_KEY, JSON.stringify(snapshot));
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
-    return snapshot;
-  }, [draft]);
-
-  const sourceForSummary = submittedConstraints ?? draft;
-
   const ageLabel =
     AGE_OPTIONS.find((o) => o.value === draft.ageFactor)?.label ??
     AGE_OPTIONS[0].label;
   const durationLabel =
     DURATION_OPTIONS.find((o) => o.value === draft.durationFactor)?.label ??
     DURATION_OPTIONS[0].label;
+
+  const proceedWithConstraints = useCallback(() => {
+    const snapshot = pickConstraints(draft);
+    const payload: AiAgentPayload = {
+      ...snapshot,
+      uploadedFiles: [...draft.uploadedFiles],
+      ageLabel:
+        AGE_OPTIONS.find((o) => o.value === draft.ageFactor)?.label ??
+        AGE_OPTIONS[0].label,
+      durationLabel:
+        DURATION_OPTIONS.find((o) => o.value === draft.durationFactor)?.label ??
+        DURATION_OPTIONS[0].label,
+      submittedAt: new Date().toISOString(),
+    };
+    setSubmittedConstraints(snapshot);
+    setAiAgentPayload(payload);
+    window.localStorage.setItem(SUBMITTED_KEY, JSON.stringify(snapshot));
+    window.localStorage.setItem(AI_PAYLOAD_KEY, JSON.stringify(payload));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+    return payload;
+  }, [draft]);
+
+  const clearAllData = useCallback(() => {
+    const fresh = createFreshDraft();
+    setDraftState(fresh);
+    setSubmittedConstraints(null);
+    setAiAgentPayload(null);
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(SUBMITTED_KEY);
+    window.localStorage.removeItem(AI_PAYLOAD_KEY);
+    // Also clear older draft keys from earlier iterations.
+    window.localStorage.removeItem("caterwise-planning-draft");
+    window.localStorage.removeItem("caterwise-planning-draft-v2");
+    window.localStorage.removeItem("caterwise-planning-draft-v3");
+    window.localStorage.removeItem("caterwise-planning-draft-v4");
+  }, []);
+
+  const sourceForSummary = submittedConstraints ?? draft;
 
   const activeDietary = useMemo(
     () => draft.dietary.filter((d) => d.active),
@@ -232,11 +305,11 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
     () => ({
       draft,
       submittedConstraints,
+      aiAgentPayload,
       setDraft,
       updateDraft,
       proceedWithConstraints,
-      draftSavedVisible,
-      saveDraft,
+      clearAllData,
       ageLabel,
       durationLabel,
       activeDietary,
@@ -246,11 +319,11 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
     [
       draft,
       submittedConstraints,
+      aiAgentPayload,
       setDraft,
       updateDraft,
       proceedWithConstraints,
-      draftSavedVisible,
-      saveDraft,
+      clearAllData,
       ageLabel,
       durationLabel,
       activeDietary,

@@ -2,7 +2,7 @@ import { ArrowRight, CheckCircle2, Leaf } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { usePlanning } from "@/context/PlanningContext";
+import { useAiSettings } from "@/context/AiSettingsContext";
 import { cn } from "@/lib/utils";
 
 export type PlanningStep = 1 | 2 | 3;
@@ -19,7 +19,7 @@ type PlanningShellProps = {
 };
 
 export function PlanningShell({ step, children }: PlanningShellProps) {
-  const { draftSavedVisible, saveDraft } = usePlanning();
+  const { connected } = useAiSettings();
 
   return (
     <div className="bg-canvas-bg flex min-h-screen flex-col">
@@ -97,19 +97,27 @@ export function PlanningShell({ step, children }: PlanningShellProps) {
             })}
           </nav>
 
-          <div className="flex items-center gap-3 justify-self-end">
-            {draftSavedVisible && (
-              <span className="font-label text-label-sm text-on-primary-soft bg-primary-soft rounded-full px-2.5 py-1">
-                Draft saved
-              </span>
+          <div className="flex items-center gap-2 justify-self-end sm:gap-3">
+            {connected ? (
+              <Link
+                href="/settings/ai"
+                className="bg-primary-soft border-forest-emerald text-on-primary-soft font-label text-label-md focus-visible:ring-forest-emerald inline-flex items-center gap-2 rounded-full border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <span
+                  className="bg-forest-emerald h-2 w-2 rounded-full"
+                  aria-hidden
+                />
+                AI connected
+              </Link>
+            ) : (
+              <Link
+                href="/settings/ai"
+                className="bg-error-soft text-on-error-soft font-label text-label-md focus-visible:ring-error inline-flex items-center gap-2 rounded-full border border-red-200 px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <span className="bg-error h-2 w-2 rounded-full" aria-hidden />
+                Setup AI
+              </Link>
             )}
-            <button
-              type="button"
-              onClick={saveDraft}
-              className="font-label text-label-md text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low focus-visible:ring-forest-emerald inline-flex items-center justify-center gap-2 rounded bg-transparent px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-            >
-              Save Draft
-            </button>
           </div>
         </div>
       </header>

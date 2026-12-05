@@ -11,13 +11,19 @@ const backendOrigin =
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // MVP: expose AI_NAME / AI_API_KEY to the client so Setup AI can prefill from .env.
+  // Prefer a server-side proxy before production; do not commit real keys.
+  env: {
+    AI_NAME: process.env.AI_NAME ?? "",
+    AI_API_KEY: process.env.AI_API_KEY ?? "",
+  },
   // Avoid Next↔Django trailing-slash redirect loops on /api/*
   skipTrailingSlashRedirect: true,
-  // Proxy /api to Django so the browser only needs the frontend port
-  // (works when Cursor remaps 3000/8000 on the host).
+  // Proxy /api to Django after Next.js routes (so pages/api/* can exist).
+  // Browser only needs the frontend port (Cursor remaps 3000/8000 on the host).
   async rewrites() {
     return {
-      beforeFiles: [
+      afterFiles: [
         {
           source: "/api/:path*/",
           destination: `${backendOrigin}/api/:path*/`,

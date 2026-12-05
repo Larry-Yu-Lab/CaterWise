@@ -5,6 +5,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { AppProps } from "next/app";
 import { Inter } from "next/font/google";
 
+import { AiSettingsProvider } from "@/context/AiSettingsContext";
 import { PlanningProvider } from "@/context/PlanningContext";
 
 const inter = Inter({
@@ -18,10 +19,12 @@ export default function App({ Component, pageProps }: AppProps) {
   return (
     <div className={`${inter.variable} font-sans`}>
       <QueryClientProvider client={queryClient}>
-        <PlanningProvider>
-          <ReactQueryDevtools initialIsOpen={false} />
-          <Component {...pageProps} />
-        </PlanningProvider>
+        <AiSettingsProvider>
+          <PlanningProvider>
+            <ReactQueryDevtools initialIsOpen={false} />
+            <Component {...pageProps} />
+          </PlanningProvider>
+        </AiSettingsProvider>
       </QueryClientProvider>
     </div>
   );
