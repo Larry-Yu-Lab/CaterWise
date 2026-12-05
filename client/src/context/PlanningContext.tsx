@@ -64,6 +64,9 @@ export type AiAgentReply = {
   prompt: string;
   createdAt: string;
   pizzaCount: number | null;
+  idealPizzaCount: number | null;
+  budgetRealistic: boolean | null;
+  budgetNote: string | null;
   pizzerias: AiPizzeriaOption[];
 };
 
@@ -227,6 +230,16 @@ function loadAiReply(): AiAgentReply | null {
       createdAt: parsed.createdAt ?? new Date().toISOString(),
       pizzaCount:
         typeof parsed.pizzaCount === "number" ? parsed.pizzaCount : null,
+      idealPizzaCount:
+        typeof parsed.idealPizzaCount === "number"
+          ? parsed.idealPizzaCount
+          : null,
+      budgetRealistic:
+        typeof parsed.budgetRealistic === "boolean"
+          ? parsed.budgetRealistic
+          : null,
+      budgetNote:
+        typeof parsed.budgetNote === "string" ? parsed.budgetNote : null,
       pizzerias: Array.isArray(parsed.pizzerias) ? parsed.pizzerias : [],
     };
   } catch {

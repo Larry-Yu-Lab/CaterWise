@@ -149,12 +149,32 @@ export default function VendorComparePage() {
                 Edit
               </Link>
             </div>
-            {pizzaCount != null && (
-              <span className="font-label text-label-md text-on-primary-soft bg-primary-soft rounded-full px-3 py-1.5 tabular-nums">
-                Number of pizza: {pizzaCount}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {pizzaCount != null && (
+                <span className="font-label text-label-md text-on-primary-soft bg-primary-soft rounded-full px-3 py-1.5 tabular-nums">
+                  Number of pizza: {pizzaCount}
+                </span>
+              )}
+              {aiAgentReply?.budgetRealistic === false && (
+                <span className="font-label text-label-md text-on-warning-soft bg-warning-soft rounded-full px-3 py-1.5">
+                  Budget not realistic
+                </span>
+              )}
+            </div>
           </section>
+
+          {aiAgentReply?.budgetNote && (
+            <p
+              className={cn(
+                "font-body text-body-md rounded-md border px-4 py-3 text-pretty",
+                aiAgentReply.budgetRealistic === false
+                  ? "bg-warning-soft border-warning-border text-on-warning-soft"
+                  : "bg-primary-soft border-forest-emerald text-on-primary-soft",
+              )}
+            >
+              {aiAgentReply.budgetNote}
+            </p>
+          )}
 
           <section
             aria-labelledby="fork-heading"
