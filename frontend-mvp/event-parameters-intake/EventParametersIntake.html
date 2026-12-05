@@ -1,0 +1,736 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Parameters Intake — CaterWise</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="6c62ec0c2f823cf3===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'forest-emerald': '#059669',
+        'warm-amber': '#D97706',
+        'canvas-bg': '#F8FAFC',
+        'card-bg': '#FFFFFF',
+        'border-subtle': '#E2E8F0',
+        'border-strong': '#CBD5E1',
+        'slate-ink': '#0F172A',
+        'slate-muted': '#475569',
+        'primary-soft': '#ECFDF5',
+        'on-primary-soft': '#003825',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'warning-border': '#FDE68A',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FEF2F2',
+        'on-error-soft': '#991B1B',
+        'light-primary': '#006C4A',
+        'light-on-primary': '#FFFFFF',
+        'light-secondary': '#904D00',
+        'light-on-secondary': '#FFFFFF',
+        'light-surface': '#F8FAFC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#E2E8F0',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#94A3B8',
+        'light-outline-variant': '#E2E8F0',
+        'dark-primary': '#49BF8F',
+        'dark-on-primary': '#002114',
+        'dark-secondary': '#FFB77D',
+        'dark-on-secondary': '#2F1500',
+        'dark-surface': '#0F172A',
+        'dark-surface-container-lowest': '#1E293B',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#334155',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#334155',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-canvas-bg text-slate-ink font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-canvas-bg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-20 bg-card-bg border-b border-border-subtle">
+      <div class="max-w-[1280px] mx-auto px-8 h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <!-- Left: CaterWise Logo -->
+        <a href="#" class="inline-flex items-center gap-2.5 justify-self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald rounded-DEFAULT">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-DEFAULT bg-light-primary text-light-on-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 13C4 8.58172 7.58172 5 12 5C16.4183 5 20 8.58172 20 13H4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M12 5V3" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+              <path d="M3 17H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+            </svg>
+          </span>
+          <span class="font-headline text-headline-md text-slate-ink tracking-tight" data-design-text-token="headline-md">CaterWise</span>
+        </a>
+
+        <!-- Center: 3-Step Progress Stepper -->
+        <nav aria-label="Planning progress" class="flex items-center gap-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary-soft border border-forest-emerald">
+            <span class="w-2 h-2 rounded-full bg-forest-emerald" aria-hidden="true"></span>
+            <span class="font-label text-label-md text-on-primary-soft" data-design-text-token="label-md">1. Event Constraints</span>
+          </div>
+          <span class="material-symbols-outlined text-body-md text-slate-muted" aria-hidden="true">arrow_forward</span>
+          <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full">
+            <span class="font-label text-label-md text-slate-muted" data-design-text-token="label-md">2. Compare Trade-offs</span>
+          </div>
+          <span class="material-symbols-outlined text-body-md text-slate-muted" aria-hidden="true">arrow_forward</span>
+          <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full">
+            <span class="font-label text-label-md text-slate-muted" data-design-text-token="label-md">3. Vendor Action Plan</span>
+          </div>
+        </nav>
+
+        <!-- Right: Save Draft Ghost Button -->
+        <div class="justify-self-end flex items-center gap-3">
+          <span id="draft-saved-badge" class="hidden font-label text-label-sm text-on-primary-soft bg-primary-soft px-2.5 py-1 rounded-full" data-design-text-token="label-sm">Draft saved</span>
+          <!-- COMPONENT: button-ghost -->
+          <button id="save-draft-btn" data-component-id="button-ghost" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-DEFAULT bg-transparent text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald transition-colors duration-state-change ease-state-change font-label text-label-md">
+            <span data-design-text-token="label-md">Save Draft</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content: Centered 2-Column Split Layout (65% / 35%) -->
+    <main class="flex-1 w-full max-w-[1280px] mx-auto px-8 py-10">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] gap-6 items-start">
+
+        <!-- Left Column (65% width): Document Import Dropbox + Mandatory Constraints + Optional Context Accordion -->
+        <div class="flex flex-col gap-6">
+
+          <!-- Event Brief / Spreadsheet Dropzone Card -->
+          <section aria-labelledby="import-heading" data-component-id="card-import-dropbox" data-component-type="card" data-component-variant="outlined" class="bg-card-bg border border-border-subtle rounded-md p-6 flex flex-col gap-3.5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-title-md text-forest-emerald" aria-hidden="true">upload_file</span>
+                <h2 id="import-heading" class="font-title text-title-md text-slate-ink" data-design-text-token="title-md">Import Event Brief or Guest Sheet</h2>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-light-surface-container-low border border-border-subtle font-label text-label-sm text-slate-muted" data-design-text-token="label-sm">Optional • Auto-fills fields</span>
+            </div>
+
+            <div id="file-dropzone" class="border border-dashed border-border-strong bg-canvas-bg rounded-DEFAULT px-5 py-4 flex flex-wrap items-center justify-between gap-4 hover:border-forest-emerald transition-colors duration-state-change ease-state-change cursor-pointer">
+              <div class="flex items-center gap-3.5">
+                <span class="inline-flex items-center justify-center w-10 h-10 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-muted shrink-0">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">description</span>
+                </span>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-label text-label-md text-slate-ink" data-design-text-token="label-md">Drop an Excel spreadsheet or Word doc covering the event</span>
+                  <span class="font-body text-body-sm text-slate-muted" data-design-text-token="body-sm">Supports .xlsx, .csv, .docx, and .pdf (headcount, dietary list, schedule)</span>
+                </div>
+              </div>
+
+              <input id="event-file-input" type="file" accept=".xlsx,.xls,.csv,.doc,.docx,.pdf" multiple class="sr-only">
+              <button id="select-files-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-DEFAULT bg-card-bg border border-border-strong text-slate-ink hover:bg-light-surface-container-low font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald shrink-0">
+                <span class="material-symbols-outlined text-body-md text-slate-muted" aria-hidden="true">folder_open</span>
+                <span data-design-text-token="label-md">Select Files</span>
+              </button>
+            </div>
+
+            <!-- Uploaded Files Preview List -->
+            <div id="uploaded-files-list" class="hidden flex-wrap items-center gap-2 pt-1"></div>
+          </section>
+
+          <!-- Mandatory Constraints Form Card -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-card-bg border border-border-subtle rounded-md p-8 flex flex-col gap-6">
+            <header class="flex flex-col gap-1.5 border-b border-border-subtle pb-5">
+              <h1 class="font-headline text-headline-lg text-slate-ink text-balance" data-design-text-token="headline-lg">Set Your Hard Constraints</h1>
+              <p class="font-body text-body-md text-slate-muted text-pretty" data-design-text-token="body-md">Required to calculate exact quantities and filter local vendors.</p>
+            </header>
+
+            <form id="constraints-form" class="flex flex-col gap-6" novalidate>
+              <!-- Row 1: Guest Count + Total Budget Ceiling -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+
+                <!-- Field 1: Guest Count (Numeric Stepper) -->
+                <div class="flex flex-col gap-1.5" data-component-id="input-field-stepper" data-component-type="input-field" data-component-variant="number">
+                  <label for="guest-count-input" class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-slate-ink">Guest Count</span>
+                    <span id="guest-valid-tag" class="inline-flex items-center gap-1 font-label text-label-sm text-on-primary-soft" data-design-text-token="label-sm">
+                      <span class="material-symbols-outlined text-body-sm text-forest-emerald" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm">Valid</span>
+                    </span>
+                  </label>
+                  <div class="flex items-center rounded-DEFAULT border border-border-subtle bg-card-bg focus-within:border-forest-emerald focus-within:ring-1 focus-within:ring-forest-emerald transition-colors duration-state-change ease-state-change">
+                    <button id="guest-minus-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Decrease guest count" class="inline-flex items-center justify-center w-10 h-10 text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low rounded-l-DEFAULT border-r border-border-subtle transition-colors duration-state-change ease-state-change focus-visible:outline-none">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">remove</span>
+                    </button>
+                    <div class="flex-1 flex items-center justify-center gap-1.5 px-3">
+                      <input id="guest-count-input" type="number" min="1" max="5000" value="75" inputmode="numeric" aria-describedby="guest-count-hint" class="w-16 text-center border-0 p-0 bg-transparent font-body text-body-md font-medium text-slate-ink tabular-nums focus:ring-0 focus:outline-none">
+                      <span class="font-body text-body-sm text-slate-muted" data-design-text-token="body-sm">guests</span>
+                    </div>
+                    <button id="guest-plus-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Increase guest count" class="inline-flex items-center justify-center w-10 h-10 text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low rounded-r-DEFAULT border-l border-border-subtle transition-colors duration-state-change ease-state-change focus-visible:outline-none">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                    </button>
+                  </div>
+                  <span id="guest-count-hint" data-design-text-token="body-sm" class="font-body text-body-sm text-slate-muted">Minimum 10 guests for local catering delivery.</span>
+                  <span id="guest-count-error" role="alert" data-design-text-token="body-sm" class="hidden font-body text-body-sm text-error">Enter at least 10 guests to calculate portions.</span>
+                </div>
+
+                <!-- Field 2: Total Budget Ceiling (Currency Input) -->
+                <div class="flex flex-col gap-1.5" data-component-id="input-field-text" data-component-type="input-field" data-component-variant="number">
+                  <label for="budget-input" class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-slate-ink">Total Budget Ceiling</span>
+                    <span id="budget-valid-tag" class="inline-flex items-center gap-1 font-label text-label-sm text-on-primary-soft" data-design-text-token="label-sm">
+                      <span class="material-symbols-outlined text-body-sm text-forest-emerald" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm">Valid</span>
+                    </span>
+                  </label>
+                  <div id="budget-input-wrapper" class="relative flex items-center rounded-DEFAULT border border-border-subtle bg-card-bg focus-within:border-forest-emerald focus-within:ring-1 focus-within:ring-forest-emerald transition-colors duration-state-change ease-state-change">
+                    <span class="pl-3.5 pr-1 font-body text-body-md font-medium text-slate-muted select-none" data-design-text-token="body-md">$</span>
+                    <input id="budget-input" type="text" inputmode="numeric" value="1,200" placeholder="1,200" aria-describedby="budget-hint" class="w-full py-2.5 pl-1 pr-3.5 border-0 bg-transparent font-body text-body-md font-medium text-slate-ink tabular-nums placeholder:text-slate-muted focus:ring-0 focus:outline-none">
+                  </div>
+                  <span id="budget-hint" data-design-text-token="body-sm" class="font-body text-body-sm text-slate-muted">Includes food, packaging, and local delivery fees.</span>
+                  <span id="budget-error" role="alert" data-design-text-token="body-sm" class="hidden font-body text-body-sm text-error">Enter a total budget ceiling to filter vendors.</span>
+                </div>
+
+              </div>
+
+              <!-- Row 2: Event Location / Venue Address + Event Date & Serving Time Window -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+
+                <!-- Field 3: Event Location / Venue Address -->
+                <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-slate-ink">Event Location / Venue Address</span>
+                    <span id="location-valid-tag" class="inline-flex items-center gap-1 font-label text-label-sm text-on-primary-soft" data-design-text-token="label-sm">
+                      <span class="material-symbols-outlined text-body-sm text-forest-emerald" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm">18 vendors</span>
+                    </span>
+                  </div>
+                  <div class="relative flex items-center">
+                    <span class="material-symbols-outlined text-title-md text-slate-muted absolute left-3 pointer-events-none" aria-hidden="true">location_on</span>
+                    <input id="location-input" type="text" value="Bloom WA, Perth" placeholder="Enter venue name or street address" aria-describedby="location-hint" class="w-full pl-10 pr-3.5 py-2.5 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-ink font-body text-body-md placeholder:text-slate-muted focus:border-forest-emerald focus:ring-1 focus:ring-forest-emerald focus:outline-none transition-colors duration-state-change ease-state-change">
+                  </div>
+                  <span id="location-hint" data-design-text-token="body-sm" class="font-body text-body-sm text-slate-muted">Used to verify vendor delivery radius and lead times.</span>
+                  <span id="location-error" role="alert" data-design-text-token="body-sm" class="hidden font-body text-body-sm text-error">Enter a venue address to check local logistics.</span>
+                </label>
+
+                <!-- Field 4: Event Date & Serving Time Window -->
+                <div class="flex flex-col gap-1.5" data-component-id="input-field-datetime" data-component-type="input-field" data-component-variant="text">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-slate-ink">Event Date &amp; Serving Time Window</span>
+                    <span id="datetime-valid-tag" class="inline-flex items-center gap-1 font-label text-label-sm text-on-primary-soft" data-design-text-token="label-sm">
+                      <span class="material-symbols-outlined text-body-sm text-forest-emerald" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm">On-time</span>
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div class="relative flex items-center">
+                      <span class="material-symbols-outlined text-title-md text-slate-muted absolute left-3 pointer-events-none" aria-hidden="true">calendar_today</span>
+                      <input id="event-date-input" type="text" value="Nov 14" aria-label="Event Date" class="w-full pl-9 pr-3 py-2.5 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-ink font-body text-body-md tabular-nums focus:border-forest-emerald focus:ring-1 focus:ring-forest-emerald focus:outline-none transition-colors duration-state-change ease-state-change">
+                    </div>
+                    <div class="relative flex items-center">
+                      <span class="material-symbols-outlined text-title-md text-slate-muted absolute left-3 pointer-events-none" aria-hidden="true">schedule</span>
+                      <input id="event-time-input" type="text" value="12:30 PM" aria-label="Serving Time Window" class="w-full pl-9 pr-3 py-2.5 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-ink font-body text-body-md tabular-nums focus:border-forest-emerald focus:ring-1 focus:ring-forest-emerald focus:outline-none transition-colors duration-state-change ease-state-change">
+                    </div>
+                  </div>
+                  <span id="datetime-hint" data-design-text-token="body-sm" class="font-body text-body-sm text-slate-muted">30-minute arrival buffer added automatically.</span>
+                </div>
+
+              </div>
+
+              <!-- Row 3: Dietary Requirements (Multi-select Pill Tags with Counts) -->
+              <div class="flex flex-col gap-2.5 pt-2 border-t border-border-subtle">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-slate-ink">Dietary Requirements</span>
+                  <span id="dietary-total-label" data-design-text-token="body-sm" class="font-body text-body-sm text-slate-muted tabular-nums">20 tagged guests across 4 requirements</span>
+                </div>
+
+                <div id="dietary-pills-container" class="flex flex-wrap items-center gap-2.5">
+                  <!-- COMPONENT: chip-action -->
+                  <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" data-dietary-count="6" data-dietary-name="Gluten-Free" aria-pressed="true" type="button" class="dietary-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald">
+                    <span class="material-symbols-outlined text-body-md text-forest-emerald" aria-hidden="true">check</span>
+                    <span data-design-text-token="label-md" class="tabular-nums">Gluten-Free (6)</span>
+                  </button>
+
+                  <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" data-dietary-count="4" data-dietary-name="Vegan" aria-pressed="true" type="button" class="dietary-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald">
+                    <span class="material-symbols-outlined text-body-md text-forest-emerald" aria-hidden="true">check</span>
+                    <span data-design-text-token="label-md" class="tabular-nums">Vegan (4)</span>
+                  </button>
+
+                  <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" data-dietary-count="8" data-dietary-name="Halal" aria-pressed="true" type="button" class="dietary-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald">
+                    <span class="material-symbols-outlined text-body-md text-forest-emerald" aria-hidden="true">check</span>
+                    <span data-design-text-token="label-md" class="tabular-nums">Halal (8)</span>
+                  </button>
+
+                  <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" data-dietary-count="2" data-dietary-name="Nut-Free" aria-pressed="true" type="button" class="dietary-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald">
+                    <span class="material-symbols-outlined text-body-md text-forest-emerald" aria-hidden="true">check</span>
+                    <span data-design-text-token="label-md" class="tabular-nums">Nut-Free (2)</span>
+                  </button>
+
+                  <!-- COMPONENT: chip-with-icon -->
+                  <button id="add-dietary-btn" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-card-bg border border-dashed border-border-strong text-slate-muted hover:text-slate-ink hover:border-slate-ink font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
+                    <span data-design-text-token="label-md">Add Dietary</span>
+                  </button>
+                </div>
+
+                <!-- Inline Custom Dietary Input (hidden until "+ Add Dietary" clicked) -->
+                <div id="custom-dietary-row" class="hidden items-center gap-2 pt-1">
+                  <input id="custom-dietary-name" type="text" placeholder="e.g., Dairy-Free" class="w-44 px-3 py-1.5 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-ink font-body text-body-sm focus:border-forest-emerald focus:ring-1 focus:ring-forest-emerald focus:outline-none">
+                  <input id="custom-dietary-count" type="number" min="1" value="3" aria-label="Guest count for dietary tag" class="w-20 px-3 py-1.5 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-ink font-body text-body-sm tabular-nums focus:border-forest-emerald focus:ring-1 focus:ring-forest-emerald focus:outline-none">
+                  <button id="confirm-dietary-btn" type="button" class="px-3 py-1.5 rounded-DEFAULT bg-light-primary text-light-on-primary font-label text-label-sm">
+                    <span data-design-text-token="label-sm">Add</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </article>
+
+          <!-- Accordion Section below Mandatory Fields -->
+          <!-- COMPONENT: accordion-single -->
+          <details open data-component-id="accordion-single" data-component-type="accordion" data-component-variant="single" class="group bg-card-bg border border-border-subtle rounded-md">
+            <summary class="flex items-center justify-between px-6 py-4 cursor-pointer list-none select-none hover:bg-light-surface-container-low rounded-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald">
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-title-md text-slate-muted" aria-hidden="true">tune</span>
+                <span data-design-text-token="title-md" class="font-title text-title-md text-slate-ink">Optional Context (Improves Portion Accuracy)</span>
+              </div>
+              <span class="material-symbols-outlined text-title-md text-slate-muted transition-transform duration-surface-enter group-open:rotate-180" aria-hidden="true">expand_more</span>
+            </summary>
+
+            <div class="px-6 pb-6 pt-4 border-t border-border-subtle grid grid-cols-1 md:grid-cols-3 gap-5 items-end">
+              <!-- Age Group Dropdown -->
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-slate-muted">Age Group</span>
+                <select id="age-group-select" class="w-full px-3 py-2 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-ink font-body text-body-sm focus:border-forest-emerald focus:ring-1 focus:ring-forest-emerald focus:outline-none">
+                  <option value="1.15" selected>Teens / University Students</option>
+                  <option value="1.0">Working Professionals</option>
+                  <option value="0.9">Mixed Family / Community</option>
+                  <option value="1.05">Corporate Executive</option>
+                </select>
+              </label>
+
+              <!-- Gender Ratio Slider -->
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-slate-muted">Gender Ratio</span>
+                  <span id="gender-ratio-value" data-design-text-token="label-sm" class="font-label text-label-sm text-slate-ink tabular-nums">60% M / 40% F</span>
+                </div>
+                <input id="gender-ratio-slider" type="range" min="0" max="100" value="60" aria-label="Male to female guest ratio" class="w-full h-1.5 bg-light-surface-container rounded-full appearance-none cursor-pointer accent-forest-emerald">
+              </div>
+
+              <!-- Event Duration Dropdown -->
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-slate-muted">Event Duration</span>
+                <select id="duration-select" class="w-full px-3 py-2 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-ink font-body text-body-sm focus:border-forest-emerald focus:ring-1 focus:ring-forest-emerald focus:outline-none">
+                  <option value="1.1">10-hour Hackathon</option>
+                  <option value="1.0">Half-day Workshop (4 hrs)</option>
+                  <option value="0.95">Lunch Briefing (90 mins)</option>
+                  <option value="1.2">Full Weekend Summit</option>
+                </select>
+              </label>
+            </div>
+          </details>
+
+        </div>
+
+        <!-- Right Column (35% width): Sticky Live Sanity-Check Summary Card -->
+        <aside class="lg:sticky lg:top-24">
+          <!-- COMPONENT: card-action -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-card-bg border border-border-subtle rounded-md p-6 flex flex-col gap-5">
+            <header class="flex items-center justify-between border-b border-border-subtle pb-4">
+              <div class="flex flex-col gap-0.5">
+                <h2 class="font-headline text-headline-md text-slate-ink" data-design-text-token="headline-md">Live Sanity Check</h2>
+                <p class="font-body text-body-sm text-slate-muted" data-design-text-token="body-sm">Real-time portion &amp; budget baseline</p>
+              </div>
+              <span id="summary-status-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-forest-emerald" aria-hidden="true"></span>
+                <span data-design-text-token="label-sm">Ready</span>
+              </span>
+            </header>
+
+            <!-- Primary Calculated Metrics -->
+            <div class="flex flex-col gap-4">
+              <div class="p-4 rounded-DEFAULT bg-canvas-bg border border-border-subtle flex flex-col gap-1">
+                <span class="font-label text-label-sm text-slate-muted" data-design-text-token="label-sm">Estimated Cost Per Head</span>
+                <div class="flex items-baseline justify-between gap-2">
+                  <span id="cost-per-head-value" class="font-headline text-headline-lg text-slate-ink tabular-nums" data-design-text-token="headline-lg">$16.00/guest</span>
+                  <span id="cost-per-head-formula" class="font-body text-body-sm text-slate-muted tabular-nums" data-design-text-token="body-sm">$1,200 ÷ 75</span>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-DEFAULT bg-canvas-bg border border-border-subtle flex flex-col gap-1">
+                <span class="font-label text-label-sm text-slate-muted" data-design-text-token="label-sm">Recommended Total Food Volume</span>
+                <div class="flex items-baseline justify-between gap-2">
+                  <span id="food-volume-value" class="font-title text-title-md text-slate-ink tabular-nums" data-design-text-token="title-md">~95 portions + 15% buffer</span>
+                </div>
+                <span id="food-volume-detail" class="font-body text-body-sm text-slate-muted" data-design-text-token="body-sm">Calibrated for Teens / University Students · 10-hour Hackathon</span>
+              </div>
+            </div>
+
+            <!-- Trade-off / Validation Callout (shown when budget per head is tight or fields incomplete) -->
+            <div id="tradeoff-warning-box" class="hidden p-3.5 rounded-DEFAULT bg-warning-soft border border-warning-border flex items-start gap-2.5">
+              <span class="material-symbols-outlined text-title-md text-warm-amber shrink-0" aria-hidden="true">warning</span>
+              <p id="tradeoff-warning-text" class="font-body text-body-sm text-on-warning-soft" data-design-text-token="body-sm">Per-head budget below $14.00 may restrict hot-tray delivery options.</p>
+            </div>
+
+            <!-- Constraint Snapshot List -->
+            <div class="flex flex-col gap-2.5 pt-2 border-t border-border-subtle">
+              <div class="flex items-center justify-between text-body-sm">
+                <span class="font-body text-body-sm text-slate-muted" data-design-text-token="body-sm">Venue &amp; Serving</span>
+                <span id="summary-venue-time" class="font-label text-label-sm text-slate-ink tabular-nums" data-design-text-token="label-sm">Bloom WA, Perth · Nov 14, 12:30 PM</span>
+              </div>
+              <div class="flex items-center justify-between text-body-sm">
+                <span class="font-body text-body-sm text-slate-muted" data-design-text-token="body-sm">Dietary Allocations</span>
+                <span id="summary-dietary-count" class="font-label text-label-sm text-slate-ink tabular-nums" data-design-text-token="label-sm">20 tagged (4 diets)</span>
+              </div>
+            </div>
+
+            <!-- Primary CTA Button -->
+            <footer class="pt-2 flex flex-col gap-2">
+              <!-- COMPONENT: button-primary -->
+              <button id="find-options-cta" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-DEFAULT bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-on-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg">Find Local Options</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+              </button>
+              <p id="cta-helper-text" class="font-body text-body-sm text-slate-muted text-center" data-design-text-token="body-sm">Filters 18 Perth caterers matching your constraints.</p>
+            </footer>
+          </article>
+        </aside>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const guestInput = document.getElementById('guest-count-input');
+      const guestMinus = document.getElementById('guest-minus-btn');
+      const guestPlus = document.getElementById('guest-plus-btn');
+      const guestError = document.getElementById('guest-count-error');
+      const guestValidTag = document.getElementById('guest-valid-tag');
+
+      const budgetInput = document.getElementById('budget-input');
+      const budgetWrapper = document.getElementById('budget-input-wrapper');
+      const budgetError = document.getElementById('budget-error');
+      const budgetValidTag = document.getElementById('budget-valid-tag');
+
+      const locationInput = document.getElementById('location-input');
+      const locationError = document.getElementById('location-error');
+      const locationValidTag = document.getElementById('location-valid-tag');
+
+      const dateInput = document.getElementById('event-date-input');
+      const timeInput = document.getElementById('event-time-input');
+
+      const ageSelect = document.getElementById('age-group-select');
+      const genderSlider = document.getElementById('gender-ratio-slider');
+      const genderValue = document.getElementById('gender-ratio-value');
+      const durationSelect = document.getElementById('duration-select');
+
+      const costPerHeadEl = document.getElementById('cost-per-head-value');
+      const costFormulaEl = document.getElementById('cost-per-head-formula');
+      const foodVolumeEl = document.getElementById('food-volume-value');
+      const foodVolumeDetailEl = document.getElementById('food-volume-detail');
+      const summaryVenueTime = document.getElementById('summary-venue-time');
+      const summaryDietaryCount = document.getElementById('summary-dietary-count');
+      const dietaryTotalLabel = document.getElementById('dietary-total-label');
+
+      const warningBox = document.getElementById('tradeoff-warning-box');
+      const warningText = document.getElementById('tradeoff-warning-text');
+      const statusBadge = document.getElementById('summary-status-badge');
+      const ctaBtn = document.getElementById('find-options-cta');
+      const ctaHelper = document.getElementById('cta-helper-text');
+
+      const addDietaryBtn = document.getElementById('add-dietary-btn');
+      const customDietaryRow = document.getElementById('custom-dietary-row');
+      const customDietaryName = document.getElementById('custom-dietary-name');
+      const customDietaryCount = document.getElementById('custom-dietary-count');
+      const confirmDietaryBtn = document.getElementById('confirm-dietary-btn');
+      const pillsContainer = document.getElementById('dietary-pills-container');
+
+      const saveDraftBtn = document.getElementById('save-draft-btn');
+      const draftSavedBadge = document.getElementById('draft-saved-badge');
+
+      function parseBudget(val) {
+        const cleaned = String(val || '').replace(/[^0-9.]/g, '');
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+      }
+
+      function updateSummary() {
+        const guests = parseInt(guestInput.value, 10) || 0;
+        const budget = parseBudget(budgetInput.value);
+        const locationVal = locationInput.value.trim();
+        const dateVal = dateInput.value.trim();
+        const timeVal = timeInput.value.trim();
+
+        const guestValid = guests >= 10;
+        const budgetValid = budget > 0;
+        const locationValid = locationVal.length > 0;
+        const datetimeValid = dateVal.length > 0 && timeVal.length > 0;
+
+        guestError.classList.toggle('hidden', guestValid);
+        guestValidTag.classList.toggle('hidden', !guestValid);
+
+        budgetError.classList.toggle('hidden', budgetValid);
+        budgetValidTag.classList.toggle('hidden', !budgetValid);
+        budgetWrapper.classList.toggle('border-error', !budgetValid);
+        budgetWrapper.classList.toggle('border-border-subtle', budgetValid);
+
+        locationError.classList.toggle('hidden', locationValid);
+        locationValidTag.classList.toggle('hidden', !locationValid);
+
+        const allValid = guestValid && budgetValid && locationValid && datetimeValid;
+
+        if (guests > 0 && budget > 0) {
+          const perHead = budget / guests;
+          costPerHeadEl.textContent = '$' + perHead.toFixed(2) + '/guest';
+          costFormulaEl.textContent = '$' + budget.toLocaleString() + ' ÷ ' + guests;
+
+          if (perHead < 14) {
+            warningBox.classList.remove('hidden');
+            warningText.textContent = 'Per-head budget below $14.00 may restrict hot-tray delivery options.';
+          } else {
+            warningBox.classList.add('hidden');
+          }
+        } else {
+          costPerHeadEl.textContent = '—';
+          costFormulaEl.textContent = 'Incomplete constraints';
+          warningBox.classList.add('hidden');
+        }
+
+        const ageFactor = parseFloat(ageSelect.value) || 1.0;
+        const durationFactor = parseFloat(durationSelect.value) || 1.0;
+        const malePct = parseInt(genderSlider.value, 10) || 50;
+        genderValue.textContent = malePct + '% M / ' + (100 - malePct) + '% F';
+
+        if (guests > 0) {
+          const basePortions = Math.round(guests * ageFactor * durationFactor);
+          const roundedPortions = Math.round(basePortions / 5) * 5;
+          foodVolumeEl.textContent = '~' + roundedPortions + ' portions + 15% buffer';
+          const ageLabel = ageSelect.options[ageSelect.selectedIndex].text;
+          const durLabel = durationSelect.options[durationSelect.selectedIndex].text;
+          foodVolumeDetailEl.textContent = 'Calibrated for ' + ageLabel + ' · ' + durLabel;
+        } else {
+          foodVolumeEl.textContent = '—';
+        }
+
+        summaryVenueTime.textContent = (locationVal || 'No venue') + ' · ' + (dateVal || 'Date') + ', ' + (timeVal || 'Time');
+
+        // Dietary counts
+        const activePills = pillsContainer.querySelectorAll('.dietary-pill[aria-pressed="true"]');
+        let totalDietary = 0;
+        activePills.forEach(function (pill) {
+          totalDietary += parseInt(pill.getAttribute('data-dietary-count'), 10) || 0;
+        });
+        const dietCount = activePills.length;
+        dietaryTotalLabel.textContent = totalDietary + ' tagged guests across ' + dietCount + ' requirement' + (dietCount === 1 ? '' : 's');
+        summaryDietaryCount.textContent = totalDietary + ' tagged (' + dietCount + ' diet' + (dietCount === 1 ? '' : 's') + ')';
+
+        // CTA & Status badge state
+        if (allValid) {
+          ctaBtn.disabled = false;
+          ctaBtn.className = 'w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-DEFAULT bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-on-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change';
+          ctaHelper.textContent = 'Filters 18 Perth caterers matching your constraints.';
+          statusBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm';
+          statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-forest-emerald" aria-hidden="true"></span><span data-design-text-token="label-sm">Ready</span>';
+        } else {
+          ctaBtn.disabled = true;
+          ctaBtn.className = 'w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-DEFAULT bg-light-surface-container text-slate-muted border border-border-subtle font-label text-label-lg cursor-not-allowed';
+          ctaHelper.textContent = 'Complete all mandatory constraints to continue.';
+          statusBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm';
+          statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-warm-amber" aria-hidden="true"></span><span data-design-text-token="label-sm">Incomplete</span>';
+        }
+      }
+
+      guestMinus.addEventListener('click', function () {
+        const current = parseInt(guestInput.value, 10) || 0;
+        guestInput.value = Math.max(0, current - 5);
+        updateSummary();
+      });
+
+      guestPlus.addEventListener('click', function () {
+        const current = parseInt(guestInput.value, 10) || 0;
+        guestInput.value = current + 5;
+        updateSummary();
+      });
+
+      [guestInput, budgetInput, locationInput, dateInput, timeInput].forEach(function (el) {
+        el.addEventListener('input', updateSummary);
+      });
+
+      [ageSelect, genderSlider, durationSelect].forEach(function (el) {
+        el.addEventListener('input', updateSummary);
+        el.addEventListener('change', updateSummary);
+      });
+
+      pillsContainer.addEventListener('click', function (e) {
+        const pill = e.target.closest('.dietary-pill');
+        if (!pill) return;
+        const pressed = pill.getAttribute('aria-pressed') === 'true';
+        const next = !pressed;
+        pill.setAttribute('aria-pressed', String(next));
+        const checkIcon = pill.querySelector('.material-symbols-outlined');
+        if (next) {
+          pill.className = 'dietary-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald';
+          if (checkIcon) checkIcon.classList.remove('hidden');
+        } else {
+          pill.className = 'dietary-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-card-bg border border-border-subtle text-slate-ink hover:bg-light-surface-container-low font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald';
+          if (checkIcon) checkIcon.classList.add('hidden');
+        }
+        updateSummary();
+      });
+
+      addDietaryBtn.addEventListener('click', function () {
+        customDietaryRow.classList.toggle('hidden');
+        customDietaryRow.classList.toggle('flex');
+        if (!customDietaryRow.classList.contains('hidden')) {
+          customDietaryName.focus();
+        }
+      });
+
+      confirmDietaryBtn.addEventListener('click', function () {
+        const name = customDietaryName.value.trim();
+        const count = parseInt(customDietaryCount.value, 10) || 1;
+        if (!name) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-component-id', 'chip-action');
+        btn.setAttribute('data-component-type', 'chip');
+        btn.setAttribute('data-component-variant', 'filter');
+        btn.setAttribute('data-dietary-count', String(count));
+        btn.setAttribute('data-dietary-name', name);
+        btn.setAttribute('aria-pressed', 'true');
+        btn.className = 'dietary-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald';
+        btn.innerHTML = '<span class="material-symbols-outlined text-body-md text-forest-emerald" aria-hidden="true">check</span><span data-design-text-token="label-md" class="tabular-nums">' + name + ' (' + count + ')</span>';
+        pillsContainer.insertBefore(btn, addDietaryBtn);
+        customDietaryName.value = '';
+        customDietaryRow.classList.add('hidden');
+        customDietaryRow.classList.remove('flex');
+        updateSummary();
+      });
+
+      saveDraftBtn.addEventListener('click', function () {
+        draftSavedBadge.classList.remove('hidden');
+        setTimeout(function () {
+          draftSavedBadge.classList.add('hidden');
+        }, 2500);
+      });
+
+      const fileDropzone = document.getElementById('file-dropzone');
+      const eventFileInput = document.getElementById('event-file-input');
+      const selectFilesBtn = document.getElementById('select-files-btn');
+      const uploadedFilesList = document.getElementById('uploaded-files-list');
+
+      function renderUploadedFiles(files) {
+        if (!files || files.length === 0) return;
+        uploadedFilesList.classList.remove('hidden');
+        uploadedFilesList.classList.add('flex');
+        Array.from(files).forEach(function (file) {
+          const pill = document.createElement('span');
+          pill.className = 'inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-sm';
+          pill.innerHTML = '<span class="material-symbols-outlined text-body-sm text-forest-emerald" aria-hidden="true">check_circle</span><span data-design-text-token="label-sm">' + file.name + '</span><button type="button" aria-label="Remove ' + file.name + '" class="inline-flex items-center justify-center w-4 h-4 rounded-full hover:bg-card-bg text-on-primary-soft"><span class="material-symbols-outlined text-body-sm" aria-hidden="true">close</span></button>';
+          pill.querySelector('button').addEventListener('click', function (e) {
+            e.stopPropagation();
+            pill.remove();
+            if (uploadedFilesList.children.length === 0) {
+              uploadedFilesList.classList.add('hidden');
+              uploadedFilesList.classList.remove('flex');
+            }
+          });
+          uploadedFilesList.appendChild(pill);
+        });
+      }
+
+      selectFilesBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        eventFileInput.click();
+      });
+
+      fileDropzone.addEventListener('click', function () {
+        eventFileInput.click();
+      });
+
+      eventFileInput.addEventListener('change', function () {
+        renderUploadedFiles(eventFileInput.files);
+        eventFileInput.value = '';
+      });
+
+      fileDropzone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        fileDropzone.classList.add('border-forest-emerald', 'bg-primary-soft');
+      });
+
+      fileDropzone.addEventListener('dragleave', function () {
+        fileDropzone.classList.remove('border-forest-emerald', 'bg-primary-soft');
+      });
+
+      fileDropzone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        fileDropzone.classList.remove('border-forest-emerald', 'bg-primary-soft');
+        if (e.dataTransfer && e.dataTransfer.files) {
+          renderUploadedFiles(e.dataTransfer.files);
+        }
+      });
+
+      updateSummary();
+    })();
+  </script>
+
+
+</body></html>

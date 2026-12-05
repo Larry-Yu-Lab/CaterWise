@@ -1,0 +1,425 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vendor Action Plan — CaterWise</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="6c62ec0c2f823cf3===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'forest-emerald': '#059669',
+        'warm-amber': '#D97706',
+        'canvas-bg': '#F8FAFC',
+        'card-bg': '#FFFFFF',
+        'border-subtle': '#E2E8F0',
+        'border-strong': '#CBD5E1',
+        'slate-ink': '#0F172A',
+        'slate-muted': '#475569',
+        'primary-soft': '#ECFDF5',
+        'on-primary-soft': '#003825',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'warning-border': '#FDE68A',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FEF2F2',
+        'on-error-soft': '#991B1B',
+        'light-primary': '#006C4A',
+        'light-on-primary': '#FFFFFF',
+        'light-secondary': '#904D00',
+        'light-on-secondary': '#FFFFFF',
+        'light-surface': '#F8FAFC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#E2E8F0',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#94A3B8',
+        'light-outline-variant': '#E2E8F0',
+        'dark-primary': '#49BF8F',
+        'dark-on-primary': '#002114',
+        'dark-secondary': '#FFB77D',
+        'dark-on-secondary': '#2F1500',
+        'dark-surface': '#0F172A',
+        'dark-surface-container-lowest': '#1E293B',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#334155',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#334155',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-canvas-bg text-slate-ink font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-canvas-bg relative" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Background Screen 2 Shell (Dimmed behind Slide-Over Drawer) -->
+    <header class="sticky top-0 z-10 bg-card-bg border-b border-border-subtle">
+      <div class="max-w-[1280px] mx-auto px-8 h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <a href="../event-parameters-intake/EventParametersIntake.html" class="inline-flex items-center gap-2.5 justify-self-start">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-DEFAULT bg-light-primary text-light-on-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 13C4 8.58172 7.58172 5 12 5C16.4183 5 20 8.58172 20 13H4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M12 5V3" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+              <path d="M3 17H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+            </svg>
+          </span>
+          <span class="font-headline text-headline-md text-slate-ink tracking-tight" data-design-text-token="headline-md">CaterWise</span>
+        </a>
+
+        <nav aria-label="Planning progress" class="flex items-center gap-3">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full">
+            <span class="material-symbols-outlined text-body-md text-forest-emerald" aria-hidden="true">check_circle</span>
+            <span class="font-label text-label-md text-slate-muted" data-design-text-token="label-md">1. Event Constraints</span>
+          </div>
+          <span class="material-symbols-outlined text-body-md text-slate-muted" aria-hidden="true">arrow_forward</span>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full">
+            <span class="material-symbols-outlined text-body-md text-forest-emerald" aria-hidden="true">check_circle</span>
+            <span class="font-label text-label-md text-slate-muted" data-design-text-token="label-md">2. Compare Trade-offs</span>
+          </div>
+          <span class="material-symbols-outlined text-body-md text-slate-muted" aria-hidden="true">arrow_forward</span>
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary-soft border border-forest-emerald">
+            <span class="w-2 h-2 rounded-full bg-forest-emerald" aria-hidden="true"></span>
+            <span class="font-label text-label-md text-on-primary-soft" data-design-text-token="label-md">3. Vendor Action Plan</span>
+          </div>
+        </nav>
+
+        <div class="justify-self-end">
+          <button type="button" class="inline-flex items-center justify-center px-3.5 py-2 rounded-DEFAULT bg-transparent text-slate-muted font-label text-label-md">
+            <span data-design-text-token="label-md">Save Draft</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Background Screen 2 Content -->
+    <main class="flex-1 w-full max-w-[1280px] mx-auto px-8 py-8 flex flex-col gap-6" aria-hidden="true">
+      <section class="bg-card-bg border border-border-subtle rounded-md px-5 py-3.5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-title-md text-forest-emerald">lock</span>
+          <p class="font-body text-body-md text-slate-ink tabular-nums" data-design-text-token="body-md">75 Guests • $1,200 Max • 12:30 PM Delivery • 6 GF, 4 Vegan, 8 Halal</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-3 py-1.5 rounded-full bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-sm" data-design-text-token="label-sm">Best Overall Match</span>
+          <span class="px-3 py-1.5 rounded-full bg-card-bg border border-border-subtle text-slate-muted font-label text-label-sm" data-design-text-token="label-sm">Lowest Cost</span>
+          <span class="px-3 py-1.5 rounded-full bg-card-bg border border-border-subtle text-slate-muted font-label text-label-sm" data-design-text-token="label-sm">Fastest Delivery</span>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-3">
+        <h2 class="font-headline text-headline-lg text-slate-ink" data-design-text-token="headline-lg">AI Fork in the Road</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <article class="bg-card-bg border border-forest-emerald rounded-md p-6 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-full bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-sm" data-design-text-token="label-sm">AI Top Pick — Best Dietary Fit</span>
+              <span class="font-label text-label-sm text-slate-muted" data-design-text-token="label-sm">Option A</span>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <div>
+                <h3 class="font-headline text-headline-md text-slate-ink" data-design-text-token="headline-md">Swan River Kitchen &amp; Co.</h3>
+                <p class="font-body text-body-sm text-slate-muted" data-design-text-token="body-sm">Modern Australian • Sealed Individual Boxes</p>
+              </div>
+              <div class="text-right">
+                <div class="font-headline text-headline-lg text-slate-ink tabular-nums" data-design-text-token="headline-lg">$1,140</div>
+                <div class="font-label text-label-sm text-on-primary-soft tabular-nums" data-design-text-token="label-sm">$60 under budget</div>
+              </div>
+            </div>
+            <button id="reopen-option-a" type="button" class="w-full py-2.5 rounded-DEFAULT bg-light-primary text-light-on-primary font-label text-label-lg">
+              <span data-design-text-token="label-lg">Select Option A</span>
+            </button>
+          </article>
+
+          <article class="bg-card-bg border border-border-subtle rounded-md p-6 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <span class="px-3 py-1 rounded-full bg-warning-soft border border-warning-border text-on-warning-soft font-label text-label-sm" data-design-text-token="label-sm">Budget Saver — Extra Logistics</span>
+              <span class="font-label text-label-sm text-slate-muted" data-design-text-token="label-sm">Option B</span>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <div>
+                <h3 class="font-headline text-headline-md text-slate-ink" data-design-text-token="headline-md">Fremantle Harvest Catering</h3>
+                <p class="font-body text-body-sm text-slate-muted" data-design-text-token="body-sm">Mediterranean &amp; Wraps • Self-Pickup</p>
+              </div>
+              <div class="text-right">
+                <div class="font-headline text-headline-lg text-slate-ink tabular-nums" data-design-text-token="headline-lg">$890</div>
+                <div class="font-label text-label-sm text-on-primary-soft tabular-nums" data-design-text-token="label-sm">$310 under budget</div>
+              </div>
+            </div>
+            <button type="button" class="w-full py-2.5 rounded-DEFAULT bg-card-bg border border-border-strong text-slate-ink font-label text-label-lg">
+              <span data-design-text-token="label-lg">Select Option B</span>
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,70fr)_minmax(0,30fr)] gap-6">
+        <div class="flex flex-col gap-3">
+          <div class="bg-card-bg border border-border-subtle rounded-md p-5 h-24"></div>
+          <div class="bg-card-bg border border-border-subtle rounded-md p-5 h-24"></div>
+          <div class="bg-card-bg border border-border-subtle rounded-md p-5 h-24"></div>
+        </div>
+        <div class="bg-card-bg border border-border-subtle rounded-md p-6 h-80"></div>
+      </div>
+    </main>
+
+    <!-- Dimmed Backdrop Overlay -->
+    <div id="drawer-backdrop" class="fixed inset-0 z-30 bg-slate-ink/15 transition-opacity duration-surface-enter ease-surface-enter"></div>
+
+    <!-- Slide-Over Action Drawer (560px wide) -->
+    <aside id="action-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" class="fixed inset-y-0 right-0 z-40 w-full max-w-[560px] bg-card-bg border-l border-border-subtle flex flex-col">
+      <!-- Drawer Header -->
+      <header class="px-6 py-5 border-b border-border-subtle flex items-start justify-between gap-4 shrink-0">
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center gap-2">
+            <h1 id="drawer-title" class="font-headline text-headline-lg text-slate-ink" data-design-text-token="headline-lg">Your Finalized Catering Plan</h1>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="font-title text-title-md text-slate-ink" data-design-text-token="title-md">Swan River Kitchen &amp; Co.</span>
+            <span class="text-slate-muted" aria-hidden="true">•</span>
+            <span class="font-title text-title-md text-light-primary tabular-nums" data-design-text-token="title-md">$1,140</span>
+            <span class="px-2 py-0.5 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm tabular-nums" data-design-text-token="label-sm">$60 under budget</span>
+          </div>
+        </div>
+
+        <button id="close-drawer-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Close drawer" class="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald transition-colors duration-state-change ease-state-change shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <!-- Scrollable Drawer Body -->
+      <div class="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-6">
+
+        <!-- Section 1: Exact Order Breakdown Table -->
+        <section aria-labelledby="order-breakdown-heading" class="flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 id="order-breakdown-heading" class="font-title text-title-md text-slate-ink" data-design-text-token="title-md">1. Exact Order Breakdown</h2>
+            <span class="font-label text-label-sm text-slate-muted tabular-nums" data-design-text-token="label-sm">95 total portions</span>
+          </div>
+
+          <div class="border border-border-subtle rounded-md overflow-hidden bg-card-bg">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-canvas-bg border-b border-border-subtle">
+                  <th scope="col" class="px-4 py-2.5 font-label text-label-sm text-slate-muted" data-design-text-token="label-sm">Item &amp; Quantity</th>
+                  <th scope="col" class="px-3 py-2.5 font-label text-label-sm text-slate-muted text-right tabular-nums" data-design-text-token="label-sm">Unit</th>
+                  <th scope="col" class="px-4 py-2.5 font-label text-label-sm text-slate-muted text-right tabular-nums" data-design-text-token="label-sm">Total</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border-subtle">
+                <tr>
+                  <td class="px-4 py-3 font-body text-body-sm text-slate-ink tabular-nums" data-design-text-token="body-sm">60x Chicken &amp; Rice Bowls</td>
+                  <td class="px-3 py-3 font-body text-body-sm text-slate-muted text-right tabular-nums" data-design-text-token="body-sm">$11.00</td>
+                  <td class="px-4 py-3 font-label text-label-sm text-slate-ink text-right tabular-nums" data-design-text-token="label-sm">$660.00</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-body text-body-sm text-slate-ink tabular-nums" data-design-text-token="body-sm">8x Halal Lamb Wraps</td>
+                  <td class="px-3 py-3 font-body text-body-sm text-slate-muted text-right tabular-nums" data-design-text-token="body-sm">$13.50</td>
+                  <td class="px-4 py-3 font-label text-label-sm text-slate-ink text-right tabular-nums" data-design-text-token="label-sm">$108.00</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-body text-body-sm text-slate-ink tabular-nums" data-design-text-token="body-sm">6x Certified GF Quinoa Bowls</td>
+                  <td class="px-3 py-3 font-body text-body-sm text-slate-muted text-right tabular-nums" data-design-text-token="body-sm">$14.50</td>
+                  <td class="px-4 py-3 font-label text-label-sm text-slate-ink text-right tabular-nums" data-design-text-token="label-sm">$87.00</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-body text-body-sm text-slate-ink tabular-nums" data-design-text-token="body-sm">4x Vegan Salad Boxes</td>
+                  <td class="px-3 py-3 font-body text-body-sm text-slate-muted text-right tabular-nums" data-design-text-token="body-sm">$13.00</td>
+                  <td class="px-4 py-3 font-label text-label-sm text-slate-ink text-right tabular-nums" data-design-text-token="label-sm">$52.00</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-body text-body-sm text-slate-ink tabular-nums" data-design-text-token="body-sm">17x Buffer &amp; Nut-Free Packs</td>
+                  <td class="px-3 py-3 font-body text-body-sm text-slate-muted text-right tabular-nums" data-design-text-token="body-sm">$11.00</td>
+                  <td class="px-4 py-3 font-label text-label-sm text-slate-ink text-right tabular-nums" data-design-text-token="label-sm">$187.00</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-body text-body-sm text-slate-muted" data-design-text-token="body-sm">Insulated Delivery &amp; Labeling</td>
+                  <td class="px-3 py-3 font-body text-body-sm text-slate-muted text-right tabular-nums" data-design-text-token="body-sm">—</td>
+                  <td class="px-4 py-3 font-label text-label-sm text-slate-ink text-right tabular-nums" data-design-text-token="label-sm">$46.00</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr class="bg-canvas-bg border-t border-border-subtle">
+                  <th scope="row" colspan="2" class="px-4 py-3 font-label text-label-md text-slate-ink" data-design-text-token="label-md">Total Estimated Cost</th>
+                  <td class="px-4 py-3 font-headline text-headline-md text-slate-ink text-right tabular-nums" data-design-text-token="headline-md">$1,140.00</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 2: Where & How to Buy -->
+        <section aria-labelledby="fulfillment-heading" class="flex flex-col gap-3">
+          <h2 id="fulfillment-heading" class="font-title text-title-md text-slate-ink" data-design-text-token="title-md">2. Where &amp; How to Buy</h2>
+
+          <div class="bg-canvas-bg border border-border-subtle rounded-md p-4 flex flex-col gap-3.5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span class="material-symbols-outlined text-title-md text-slate-muted mt-0.5" aria-hidden="true">storefront</span>
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-label text-label-md text-slate-ink" data-design-text-token="label-md">148 St Georges Terrace, Perth WA 6000</span>
+                  <span class="font-body text-body-sm text-slate-muted tabular-nums" data-design-text-token="body-sm">3.4 km / 12 mins from Bloom WA</span>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-soft border border-warning-border text-on-warning-soft font-label text-label-sm shrink-0" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-sm text-warm-amber" aria-hidden="true">schedule</span>
+                <span data-design-text-token="label-sm">Order before 10:30 AM tomorrow</span>
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border-subtle">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-title-md text-slate-muted" aria-hidden="true">call</span>
+                <span class="font-label text-label-md text-slate-ink tabular-nums" data-design-text-token="label-md">(08) 6142 8890</span>
+              </div>
+              <a href="#catering-portal" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-DEFAULT bg-card-bg border border-border-strong text-slate-ink hover:bg-light-surface-container-low font-label text-label-sm transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald">
+                <span data-design-text-token="label-sm">Direct Online Catering Portal</span>
+                <span class="material-symbols-outlined text-body-md text-slate-muted" aria-hidden="true">open_in_new</span>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Copy-Paste Order Script -->
+        <section aria-labelledby="script-heading" class="flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-3">
+            <h2 id="script-heading" class="font-title text-title-md text-slate-ink" data-design-text-token="title-md">3. Copy-Paste Order Script</h2>
+            <button id="copy-script-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-DEFAULT bg-card-bg border border-border-subtle text-slate-ink hover:bg-light-surface-container-low font-label text-label-sm transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald">
+              <span class="material-symbols-outlined text-body-md text-slate-muted" aria-hidden="true">content_copy</span>
+              <span id="copy-script-label" data-design-text-token="label-sm">Copy Order Text</span>
+            </button>
+          </div>
+
+          <div class="bg-light-surface-container-low border border-border-subtle rounded-DEFAULT p-4">
+            <pre id="order-script-text" class="font-body text-body-sm text-slate-ink whitespace-pre-wrap leading-relaxed" data-design-text-token="body-sm">Hi Swan River Kitchen team — we&#39;d like to confirm a catering delivery for 75 guests at Bloom WA, Perth on Nov 14 arriving by 12:10 PM (for 12:30 PM service).
+
+Order: 60x Chicken &amp; Rice Bowls, 8x Halal Lamb Wraps, 6x Certified GF Quinoa Bowls, 4x Vegan Salad Boxes, 17x Nut-Free Buffer Packs.
+
+CRITICAL: Please seal and clearly label the 6 Certified Gluten-Free (celiac-safe, separate prep) and 8 Halal boxes in distinct outer cartons to prevent cross-contamination.</pre>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Sticky Drawer Footer CTA -->
+      <footer class="px-6 py-4 border-t border-border-subtle bg-card-bg flex flex-col gap-2 shrink-0">
+        <div id="export-status-banner" class="hidden px-3 py-2 rounded-DEFAULT bg-primary-soft border border-forest-emerald text-on-primary-soft font-label text-label-sm text-center" data-design-text-token="label-sm">
+          Plan summary copied to clipboard — ready to paste into Slack or email.
+        </div>
+        <button id="export-plan-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-DEFAULT bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-on-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-emerald focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">ios_share</span>
+          <span data-design-text-token="label-lg">Export Plan &amp; Share with Team</span>
+        </button>
+      </footer>
+    </aside>
+
+  </div>
+
+  <script>
+    (function () {
+      const drawer = document.getElementById('action-drawer');
+      const backdrop = document.getElementById('drawer-backdrop');
+      const closeBtn = document.getElementById('close-drawer-btn');
+      const reopenBtn = document.getElementById('reopen-option-a');
+      const copyBtn = document.getElementById('copy-script-btn');
+      const copyLabel = document.getElementById('copy-script-label');
+      const scriptText = document.getElementById('order-script-text');
+      const exportBtn = document.getElementById('export-plan-btn');
+      const exportBanner = document.getElementById('export-status-banner');
+
+      function closeDrawer() {
+        drawer.classList.add('hidden');
+        backdrop.classList.add('hidden');
+      }
+
+      function openDrawer() {
+        drawer.classList.remove('hidden');
+        backdrop.classList.remove('hidden');
+      }
+
+      closeBtn.addEventListener('click', closeDrawer);
+      backdrop.addEventListener('click', closeDrawer);
+      if (reopenBtn) {
+        reopenBtn.addEventListener('click', openDrawer);
+      }
+
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(scriptText.textContent).catch(function () {});
+        }
+        copyLabel.textContent = 'Copied';
+        setTimeout(function () {
+          copyLabel.textContent = 'Copy Order Text';
+        }, 2000);
+      });
+
+      exportBtn.addEventListener('click', function () {
+        exportBanner.classList.remove('hidden');
+        setTimeout(function () {
+          exportBanner.classList.add('hidden');
+        }, 3000);
+      });
+    })();
+  </script>
+
+
+</body></html>
