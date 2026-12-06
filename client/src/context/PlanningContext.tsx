@@ -14,12 +14,16 @@ import {
   type DietaryTag,
   DURATION_OPTIONS,
 } from "@/data/mock-plan";
+import { formatFoodSelection } from "@/lib/engine/vendors";
 
-/** Form fields from Guest Count through Event Duration. */
+/** Form fields from Food options through Event duration. */
 export type EventConstraints = {
+  foodTypes: string[];
+  foodNotes: string;
   guestCount: number;
   budget: number;
   location: string;
+  locationCoords?: { lat: number; lon: number } | null;
   eventDate: string;
   eventTime: string;
   dietary: DietaryTag[];
@@ -32,11 +36,14 @@ export type PlanningDraft = EventConstraints & {
   selectedVendorId: string | null;
   selectedVendorLabel: string | null;
   uploadedFiles: string[];
+  uploadedFileSummary?: string;
 };
 
 /** Full payload prepared for the AI agent after Proceed. */
 export type AiAgentPayload = EventConstraints & {
   uploadedFiles: string[];
+  uploadedFileSummary?: string;
+  feedbackHistory?: string[];
   ageLabel: string;
   durationLabel: string;
   submittedAt: string;
@@ -47,14 +54,34 @@ const SUBMITTED_KEY = "caterwise-submitted-constraints-v1";
 const AI_PAYLOAD_KEY = "caterwise-ai-agent-payload-v1";
 const AI_REPLY_KEY = "caterwise-ai-agent-reply-v1";
 
+export type OrderBreakdownLine = {
+  label: string;
+  quantity: number;
+  unitPriceAud: number | null;
+  totalAud: number;
+  slices?: number;
+  dietaryType?: string;
+  muted?: boolean;
+};
+
 export type AiPizzeriaOption = {
   id: string;
   name: string;
+  cuisine?: string;
+  unitLabel?: string;
   address: string;
   why: string;
   link: string;
   estimatedCostAud: number | null;
   etaMinutes: number | null;
+  phone?: string;
+  cutoffNote?: string;
+  distanceKm?: number | null;
+  rating?: number | null;
+  deliveryFeeAud?: number | null;
+  orderLines?: OrderBreakdownLine[];
+  warnings?: string[];
+  dataStatus?: "simulated" | "ai";
 };
 
 export type AiAgentReply = {
@@ -65,9 +92,17 @@ export type AiAgentReply = {
   createdAt: string;
   pizzaCount: number | null;
   idealPizzaCount: number | null;
+  itemCount?: number | null;
+  idealItemCount?: number | null;
+  itemUnit?: string;
   budgetRealistic: boolean | null;
   budgetNote: string | null;
   pizzerias: AiPizzeriaOption[];
+  source?: "llm" | "engine";
+  otherVendors?: AiPizzeriaOption[];
+  allergyWarning?: string | null;
+  appliedFeedback?: string[];
+  feedbackHistory?: string[];
 };
 
 function freshDietary(): DietaryTag[] {
@@ -75,9 +110,12 @@ function freshDietary(): DietaryTag[] {
 }
 
 const defaultConstraints: EventConstraints = {
+  foodTypes: [],
+  foodNotes: "",
   guestCount: 20,
   budget: 0,
   location: "",
+  locationCoords: null,
   eventDate: "",
   eventTime: "",
   dietary: freshDietary(),
@@ -88,9 +126,12 @@ const defaultConstraints: EventConstraints = {
 
 function createFreshDraft(): PlanningDraft {
   return {
+    foodTypes: [],
+    foodNotes: "",
     guestCount: 20,
     budget: 0,
     location: "",
+    locationCoords: null,
     eventDate: "",
     eventTime: "",
     dietary: freshDietary(),
@@ -100,6 +141,7 @@ function createFreshDraft(): PlanningDraft {
     selectedVendorId: null,
     selectedVendorLabel: null,
     uploadedFiles: [],
+    uploadedFileSummary: "",
   };
 }
 
@@ -109,6 +151,12 @@ function normalizeConstraints(
   raw: Partial<EventConstraints>,
 ): EventConstraints {
   const merged = { ...defaultConstraints, ...raw };
+  if (!Array.isArray(merged.foodTypes)) {
+    merged.foodTypes = [];
+  }
+  if (typeof merged.foodNotes !== "string") {
+    merged.foodNotes = "";
+  }
   if (merged.eventDate && !/^\d{4}-\d{2}-\d{2}$/.test(merged.eventDate)) {
     merged.eventDate = "";
   }
@@ -132,9 +180,12 @@ function normalizeDraft(raw: Partial<PlanningDraft>): PlanningDraft {
 
 function pickConstraints(draft: PlanningDraft): EventConstraints {
   return {
+    foodTypes: [...draft.foodTypes],
+    foodNotes: draft.foodNotes,
     guestCount: draft.guestCount,
     budget: draft.budget,
     location: draft.location,
+    locationCoords: draft.locationCoords ?? null,
     eventDate: draft.eventDate,
     eventTime: draft.eventTime,
     dietary: draft.dietary.map((tag) => ({ ...tag })),
@@ -145,6 +196,10 @@ function pickConstraints(draft: PlanningDraft): EventConstraints {
 }
 
 function formatConstraintsSummary(constraints: EventConstraints) {
+  const foodLabel = formatFoodSelection(
+    constraints.foodTypes,
+    constraints.foodNotes,
+  );
   const activeDietary = constraints.dietary.filter((d) => d.active);
   const dietarySummary = activeDietary
     .map((d) =>
@@ -153,10 +208,18 @@ function formatConstraintsSummary(constraints: EventConstraints) {
     .join(", ");
   const budgetLabel =
     constraints.budget > 0
-      ? `$${constraints.budget.toLocaleString()} Max`
+      ? `$${constraints.budget.toLocaleString()} max`
       : "Budget TBD";
   const timeLabel = constraints.eventTime || "Time TBD";
-  return `${constraints.guestCount} Guests • ${budgetLabel} • ${timeLabel} Delivery • ${dietarySummary || "No dietary tags"}`;
+  return [
+    foodLabel || null,
+    `${constraints.guestCount} guests`,
+    budgetLabel,
+    timeLabel,
+    dietarySummary || "no dietary notes",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 type PlanningContextValue = {
@@ -234,6 +297,20 @@ function loadAiReply(): AiAgentReply | null {
         typeof parsed.idealPizzaCount === "number"
           ? parsed.idealPizzaCount
           : null,
+      itemCount:
+        typeof parsed.itemCount === "number"
+          ? parsed.itemCount
+          : typeof parsed.pizzaCount === "number"
+            ? parsed.pizzaCount
+            : null,
+      idealItemCount:
+        typeof parsed.idealItemCount === "number"
+          ? parsed.idealItemCount
+          : typeof parsed.idealPizzaCount === "number"
+            ? parsed.idealPizzaCount
+            : null,
+      itemUnit:
+        typeof parsed.itemUnit === "string" ? parsed.itemUnit : undefined,
       budgetRealistic:
         typeof parsed.budgetRealistic === "boolean"
           ? parsed.budgetRealistic
@@ -241,6 +318,27 @@ function loadAiReply(): AiAgentReply | null {
       budgetNote:
         typeof parsed.budgetNote === "string" ? parsed.budgetNote : null,
       pizzerias: Array.isArray(parsed.pizzerias) ? parsed.pizzerias : [],
+      source:
+        parsed.source === "engine" || parsed.source === "llm"
+          ? parsed.source
+          : undefined,
+      otherVendors: Array.isArray(parsed.otherVendors)
+        ? parsed.otherVendors
+        : [],
+      allergyWarning:
+        typeof parsed.allergyWarning === "string"
+          ? parsed.allergyWarning
+          : null,
+      appliedFeedback: Array.isArray(parsed.appliedFeedback)
+        ? parsed.appliedFeedback.filter(
+            (x): x is string => typeof x === "string",
+          )
+        : [],
+      feedbackHistory: Array.isArray(parsed.feedbackHistory)
+        ? parsed.feedbackHistory.filter(
+            (x): x is string => typeof x === "string",
+          )
+        : [],
     };
   } catch {
     return null;
@@ -324,6 +422,7 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
     const payload: AiAgentPayload = {
       ...snapshot,
       uploadedFiles: [...draft.uploadedFiles],
+      uploadedFileSummary: draft.uploadedFileSummary ?? "",
       ageLabel:
         AGE_OPTIONS.find((o) => o.value === draft.ageFactor)?.label ??
         AGE_OPTIONS[0].label,

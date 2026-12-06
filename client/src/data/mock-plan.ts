@@ -56,7 +56,7 @@ export const FORK_OPTIONS: VendorOption[] = [
     id: "swan-river",
     name: "Swan River Kitchen & Co.",
     cuisine: "Modern Australian",
-    badge: "AI Top Pick — Best Dietary Fit",
+    badge: "Best fit",
     badgeTone: "primary",
     cost: 1140,
     etaMinutes: 12,
@@ -82,7 +82,7 @@ export const FORK_OPTIONS: VendorOption[] = [
     id: "fremantle",
     name: "Fremantle Harvest Catering",
     cuisine: "Mediterranean & Wraps",
-    badge: "Budget Saver — Extra Logistics",
+    badge: "Lower cost",
     badgeTone: "warning",
     cost: 890,
     etaMinutes: 28,
@@ -172,17 +172,19 @@ export const ORDER_LINES: OrderLine[] = [
   { label: "17x Buffer & Nut-Free Packs", unit: "$11.00", total: "$187.00" },
   {
     label: "Insulated Delivery & Labeling",
-    unit: "—",
+    unit: "-",
     total: "$46.00",
     muted: true,
   },
 ];
 
-export const ORDER_SCRIPT = `Hi Swan River Kitchen team — we'd like to confirm a catering delivery for 75 guests at Bloom WA, Perth on Nov 14 arriving by 12:10 PM (for 12:30 PM service).
+export const ORDER_SCRIPT = `Hi Swan River Kitchen team,
+
+We would like to place a catering delivery for 75 guests at Bloom WA, Perth on Nov 14 arriving by 12:10 PM (for 12:30 PM service).
 
 Order: 60x Chicken & Rice Bowls, 8x Halal Lamb Wraps, 6x Certified GF Quinoa Bowls, 4x Vegan Salad Boxes, 17x Nut-Free Buffer Packs.
 
-CRITICAL: Please seal and clearly label the 6 Certified Gluten-Free (celiac-safe, separate prep) and 8 Halal boxes in distinct outer cartons to prevent cross-contamination.`;
+Please seal and clearly label the 6 Certified Gluten-Free (celiac-safe, separate prep) and 8 Halal boxes in distinct outer cartons to prevent cross-contamination.`;
 
 export function formatCurrency(value: number) {
   return value.toLocaleString("en-US", {

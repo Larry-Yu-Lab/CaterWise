@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   ExternalLink,
   Phone,
   Share,
@@ -10,56 +11,189 @@ import {
   X,
 } from "lucide-react";
 import Head from "next/head";
-import { useRouter } from "next/router";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { CaterWiseLogo } from "@/components/brand/CaterWiseLogo";
+import { dietBadgeClass } from "@/components/planning/AiSummaryPanel";
 import { PlanningShell } from "@/components/planning/PlanningShell";
 import { usePlanning } from "@/context/PlanningContext";
+import { formatCurrency } from "@/data/mock-plan";
 import {
-  FORK_OPTIONS,
-  formatCurrency,
-  ORDER_LINES,
-  ORDER_SCRIPT,
-  VENDOR_LIST,
-} from "@/data/mock-plan";
+  buildOrderBreakdown,
+  buildOrderScript,
+  buildTeamExportText,
+  checkAllergyWarning,
+} from "@/lib/engine/planner";
 import { cn } from "@/lib/utils";
 
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall back to execCommand below
+  }
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export default function VendorActionPlanPage() {
-  const router = useRouter();
-  const { draft, constraintsSummary } = usePlanning();
+  const {
+    draft,
+    submittedConstraints,
+    updateDraft,
+    constraintsSummary,
+    aiAgentReply,
+  } = usePlanning();
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [copied, setCopied] = useState(false);
   const [exported, setExported] = useState(false);
 
-  const selected = useMemo(() => {
-    return (
-      FORK_OPTIONS.find((v) => v.id === draft.selectedVendorId) ??
-      VENDOR_LIST.find((v) => v.id === draft.selectedVendorId) ??
-      FORK_OPTIONS[0]
-    );
-  }, [draft.selectedVendorId]);
+  const constraints = submittedConstraints ?? draft;
 
-  const underBudget = Math.max(0, draft.budget - selected.cost);
+  const forkOptions = useMemo(
+    () => aiAgentReply?.pizzerias ?? [],
+    [aiAgentReply],
+  );
+  const allVendors = useMemo(
+    () => [...forkOptions, ...(aiAgentReply?.otherVendors ?? [])],
+    [forkOptions, aiAgentReply],
+  );
+
+  const selected = useMemo(() => {
+    if (allVendors.length === 0) return null;
+    return (
+      allVendors.find((v) => v.id === draft.selectedVendorId) ?? allVendors[0]
+    );
+  }, [allVendors, draft.selectedVendorId]);
+
+  const breakdown = useMemo(() => {
+    if (!selected) return null;
+    return buildOrderBreakdown(
+      selected,
+      constraints,
+      aiAgentReply?.itemCount ?? aiAgentReply?.pizzaCount ?? null,
+    );
+  }, [
+    selected,
+    constraints,
+    aiAgentReply?.itemCount,
+    aiAgentReply?.pizzaCount,
+  ]);
+
+  const orderScript = useMemo(() => {
+    if (!selected || !breakdown) return "";
+    return buildOrderScript(selected, constraints, breakdown.lines);
+  }, [selected, breakdown, constraints]);
+
+  const teamExportText = useMemo(() => {
+    if (!selected || !breakdown) return "";
+    return buildTeamExportText(
+      selected,
+      constraints,
+      breakdown.lines,
+      breakdown.totalCost,
+      orderScript,
+    );
+  }, [selected, breakdown, constraints, orderScript]);
+
+  const allergyNotice = useMemo(
+    () => aiAgentReply?.allergyWarning ?? checkAllergyWarning(constraints),
+    [aiAgentReply?.allergyWarning, constraints],
+  );
 
   async function copyScript() {
-    try {
-      await navigator.clipboard.writeText(ORDER_SCRIPT);
-    } catch {
-      /* ignore */
-    }
+    if (!orderScript) return;
+    await copyToClipboard(orderScript);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   }
 
-  function exportPlan() {
+  async function exportPlan() {
+    if (!teamExportText) return;
+    await copyToClipboard(teamExportText);
     setExported(true);
     window.setTimeout(() => setExported(false), 3000);
   }
 
+  function downloadPlan() {
+    if (!teamExportText) return;
+    const blob = new Blob([teamExportText], {
+      type: "text/plain;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "caterwise-plan.txt";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  if (!selected || !breakdown) {
+    return (
+      <>
+        <Head>
+          <title>Order plan | CaterWise</title>
+        </Head>
+        <PlanningShell step={3}>
+          <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-8 sm:px-8">
+            <section className="border-border-subtle bg-card-bg flex flex-col gap-3 rounded-md border p-6">
+              <h1 className="font-headline text-headline-md text-slate-ink">
+                No vendor selected yet
+              </h1>
+              <p className="font-body text-body-md text-slate-muted">
+                Complete Event details and pick a shop in Compare vendors to
+                build the itemised order and message.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <Link
+                  href="/plan"
+                  className="bg-light-primary text-light-on-primary font-label text-label-md hover:bg-on-primary-soft inline-flex items-center rounded px-4 py-2 transition-colors"
+                >
+                  Go to event details
+                </Link>
+                <Link
+                  href="/plan/compare"
+                  className="border-border-strong bg-card-bg font-label text-label-md text-slate-ink hover:bg-light-surface-container-low inline-flex items-center rounded border px-4 py-2 transition-colors"
+                >
+                  Compare vendors
+                </Link>
+              </div>
+            </section>
+          </main>
+        </PlanningShell>
+      </>
+    );
+  }
+
+  const totalCost = breakdown.totalCost;
+  const budgetDelta = constraints.budget - totalCost;
+  const mapsFallbackUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    `${selected.name} ${selected.address || constraints.location}`,
+  )}`;
+  const vendorPortalUrl = selected.link || mapsFallbackUrl;
+
   return (
     <>
       <Head>
-        <title>Vendor Action Plan — CaterWise</title>
+        <title>Order plan | CaterWise</title>
       </Head>
       <PlanningShell step={3}>
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -81,100 +215,113 @@ export default function VendorActionPlanPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="bg-primary-soft border-forest-emerald text-on-primary-soft font-label text-label-sm rounded-full border px-3 py-1.5">
-                  Best Overall Match
-                </span>
-                <span className="border-border-subtle text-slate-muted font-label text-label-sm rounded-full border px-3 py-1.5">
-                  Lowest Cost
-                </span>
-                <span className="border-border-subtle text-slate-muted font-label text-label-sm rounded-full border px-3 py-1.5">
-                  Fastest Delivery
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  className="bg-primary-soft border-forest-emerald/40 text-on-primary-soft font-label text-label-sm rounded border px-3 py-1.5"
+                >
+                  View order plan
+                </button>
               </div>
             </section>
 
             <section className="flex flex-col gap-3">
               <h2 className="font-headline text-headline-lg text-slate-ink">
-                AI Fork in the Road
+                Shortlist
               </h2>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {FORK_OPTIONS.map((option) => {
-                  const isA = option.isForkOption === "A";
+                {forkOptions.map((option, idx) => {
+                  const isA = idx === 0;
+                  const optionLetter = isA ? "A" : "B";
+                  const cost = option.estimatedCostAud ?? 0;
+                  const diff = constraints.budget - cost;
+                  const isCurrent = option.id === selected.id;
                   return (
                     <article
                       key={option.id}
                       className={cn(
-                        "bg-card-bg flex flex-col gap-4 rounded-md border p-6",
-                        isA ? "border-forest-emerald" : "border-border-subtle",
+                        "bg-card-bg flex flex-col justify-between gap-4 rounded-md border p-6",
+                        isCurrent
+                          ? "border-forest-emerald"
+                          : "border-border-subtle",
                       )}
                     >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={cn(
-                            "font-label text-label-sm rounded-full border px-3 py-1",
-                            option.badgeTone === "primary"
-                              ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
-                              : "bg-warning-soft border-warning-border text-on-warning-soft",
-                          )}
-                        >
-                          {option.badge}
-                        </span>
-                        <span className="font-label text-label-sm text-slate-muted">
-                          Option {option.isForkOption}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between gap-4">
-                        <div>
-                          <h3 className="font-headline text-headline-md text-slate-ink">
-                            {option.name}
-                          </h3>
-                          <p className="font-body text-body-sm text-slate-muted">
-                            {option.subtitle}
-                          </p>
+                      <div className="flex flex-col gap-3">
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={cn(
+                              "font-label text-label-sm rounded px-2.5 py-1",
+                              isA
+                                ? "bg-primary-soft text-on-primary-soft"
+                                : "bg-warning-soft text-on-warning-soft",
+                            )}
+                          >
+                            {isA ? "Best fit" : "Lower cost"}
+                          </span>
+                          <span className="font-label text-label-sm text-slate-muted">
+                            Option {optionLetter}
+                          </span>
                         </div>
-                        <div className="text-right">
-                          <div className="font-headline text-headline-lg text-slate-ink tabular-nums">
-                            {formatCurrency(option.cost)}
+                        <div className="flex items-baseline justify-between gap-4">
+                          <div>
+                            <h3 className="font-headline text-headline-md text-slate-ink">
+                              {option.name}
+                            </h3>
+                            <p className="font-body text-body-sm text-slate-muted">
+                              {option.address}
+                            </p>
                           </div>
-                          <div className="font-label text-label-sm text-on-primary-soft tabular-nums">
-                            {option.underBudgetLabel}
+                          <div className="text-right">
+                            <div className="font-headline text-headline-lg text-slate-ink tabular-nums">
+                              {formatCurrency(cost)}
+                            </div>
+                            {constraints.budget > 0 && (
+                              <div
+                                className={cn(
+                                  "font-label text-label-sm tabular-nums",
+                                  diff >= 0
+                                    ? "text-on-primary-soft"
+                                    : "text-on-warning-soft",
+                                )}
+                              >
+                                {diff >= 0
+                                  ? `${formatCurrency(diff)} under budget`
+                                  : `${formatCurrency(Math.abs(diff))} over budget`}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => {
-                          if (isA) setDrawerOpen(true);
-                          else router.push("/plan/compare");
+                          updateDraft({
+                            selectedVendorId: option.id,
+                            selectedVendorLabel: `${option.name} (Option ${optionLetter})`,
+                          });
+                          setDrawerOpen(true);
                         }}
                         className={cn(
                           "font-label text-label-lg w-full rounded py-2.5",
-                          isA
+                          isCurrent
                             ? "bg-light-primary text-light-on-primary"
                             : "bg-card-bg border-border-strong text-slate-ink border",
                         )}
                       >
-                        Select Option {option.isForkOption}
+                        {isCurrent
+                          ? `Viewing Option ${optionLetter}`
+                          : `Select Option ${optionLetter}`}
                       </button>
                     </article>
                   );
                 })}
               </div>
             </section>
-
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,70fr)_minmax(0,30fr)]">
-              <div className="flex flex-col gap-3">
-                <div className="border-border-subtle bg-card-bg h-24 rounded-md border p-5" />
-                <div className="border-border-subtle bg-card-bg h-24 rounded-md border p-5" />
-                <div className="border-border-subtle bg-card-bg h-24 rounded-md border p-5" />
-              </div>
-              <div className="border-border-subtle bg-card-bg h-80 rounded-md border p-6" />
-            </div>
           </main>
 
           {drawerOpen && (
             <div
-              className="bg-slate-ink/15 fixed inset-0 z-30 transition-opacity"
+              className="bg-slate-ink/20 fixed inset-0 z-30 transition-opacity"
               onClick={() => setDrawerOpen(false)}
               aria-hidden
             />
@@ -190,26 +337,44 @@ export default function VendorActionPlanPage() {
             )}
           >
             <header className="border-border-subtle flex shrink-0 items-start justify-between gap-4 border-b px-6 py-5">
-              <div className="flex flex-col gap-1.5">
-                <h1
-                  id="drawer-title"
-                  className="font-headline text-headline-lg text-slate-ink"
-                >
-                  Your Finalized Catering Plan
-                </h1>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-title text-title-md text-slate-ink">
-                    {selected.name}
-                  </span>
-                  <span className="text-slate-muted" aria-hidden>
-                    •
-                  </span>
-                  <span className="font-title text-title-md text-light-primary tabular-nums">
-                    {formatCurrency(selected.cost)}
-                  </span>
-                  <span className="bg-primary-soft text-on-primary-soft font-label text-label-sm rounded-full px-2 py-0.5 tabular-nums">
-                    {formatCurrency(underBudget)} under budget
-                  </span>
+              <div className="flex items-start gap-3">
+                <CaterWiseLogo
+                  variant="mark"
+                  size="sm"
+                  className="mt-0.5 shrink-0"
+                />
+                <div className="flex flex-col gap-1">
+                  <h1
+                    id="drawer-title"
+                    className="font-headline text-headline-lg text-slate-ink"
+                  >
+                    Order plan
+                  </h1>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-title text-title-md text-slate-ink">
+                      {selected.name}
+                    </span>
+                    <span className="text-slate-muted" aria-hidden>
+                      ·
+                    </span>
+                    <span className="font-title text-title-md text-light-primary tabular-nums">
+                      ${totalCost.toFixed(2)}
+                    </span>
+                    {constraints.budget > 0 && (
+                      <span
+                        className={cn(
+                          "font-label text-label-sm rounded px-2 py-0.5 tabular-nums",
+                          budgetDelta >= 0
+                            ? "bg-primary-soft text-on-primary-soft"
+                            : "bg-warning-soft text-on-warning-soft",
+                        )}
+                      >
+                        {budgetDelta >= 0
+                          ? `$${budgetDelta.toFixed(0)} under budget`
+                          : `$${Math.abs(budgetDelta).toFixed(0)} over budget`}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <button
@@ -232,74 +397,70 @@ export default function VendorActionPlanPage() {
                     id="order-breakdown-heading"
                     className="font-title text-title-md text-slate-ink"
                   >
-                    1. Exact Order Breakdown
+                    Order items
                   </h2>
                   <span className="font-label text-label-sm text-slate-muted tabular-nums">
-                    95 total portions
+                    {breakdown.totalItems} {breakdown.unitLabel}
+                    {breakdown.unitLabel === "pizzas" &&
+                    breakdown.totalSlices > 0
+                      ? ` (${breakdown.totalSlices} slices)`
+                      : ""}
                   </span>
                 </div>
 
-                <div className="border-border-subtle bg-card-bg overflow-hidden rounded-md border">
-                  <table className="w-full border-collapse text-left">
-                    <thead>
-                      <tr className="bg-canvas-bg border-border-subtle border-b">
-                        <th
-                          scope="col"
-                          className="font-label text-label-sm text-slate-muted px-4 py-2.5"
-                        >
-                          Item & Quantity
-                        </th>
-                        <th
-                          scope="col"
-                          className="font-label text-label-sm text-slate-muted px-3 py-2.5 text-right tabular-nums"
-                        >
-                          Unit
-                        </th>
-                        <th
-                          scope="col"
-                          className="font-label text-label-sm text-slate-muted px-4 py-2.5 text-right tabular-nums"
-                        >
-                          Total
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-border-subtle divide-y">
-                      {ORDER_LINES.map((line) => (
-                        <tr key={line.label}>
-                          <td
+                <div className="border-border-subtle bg-card-bg overflow-hidden rounded border">
+                  <ul className="divide-border-subtle divide-y">
+                    {breakdown.lines.map((line) => (
+                      <li
+                        key={line.label}
+                        className="flex items-center justify-between gap-4 px-4 py-3"
+                      >
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <span
                             className={cn(
-                              "font-body text-body-sm px-4 py-3 tabular-nums",
+                              "font-body text-body-sm",
                               line.muted
                                 ? "text-slate-muted"
-                                : "text-slate-ink",
+                                : "text-slate-ink font-medium",
                             )}
                           >
                             {line.label}
-                          </td>
-                          <td className="font-body text-body-sm text-slate-muted px-3 py-3 text-right tabular-nums">
-                            {line.unit}
-                          </td>
-                          <td className="font-label text-label-sm text-slate-ink px-4 py-3 text-right tabular-nums">
-                            {line.total}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="bg-canvas-bg border-border-subtle border-t">
-                        <th
-                          scope="row"
-                          colSpan={2}
-                          className="font-label text-label-md text-slate-ink px-4 py-3"
-                        >
-                          Total Estimated Cost
-                        </th>
-                        <td className="font-headline text-headline-md text-slate-ink px-4 py-3 text-right tabular-nums">
-                          {formatCurrency(selected.cost)}.00
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                          </span>
+                          {!line.muted && line.dietaryType && (
+                            <span
+                              className={cn(
+                                "font-label text-label-sm rounded border px-1.5 py-0.5 text-[11px]",
+                                dietBadgeClass(line.dietaryType),
+                              )}
+                            >
+                              {line.dietaryType === "gluten-free"
+                                ? "Gluten-free"
+                                : line.dietaryType.charAt(0).toUpperCase() +
+                                  line.dietaryType.slice(1)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-4 tabular-nums">
+                          {!line.muted && (
+                            <span className="font-label text-label-sm text-slate-muted">
+                              x{line.quantity}
+                            </span>
+                          )}
+                          <span className="font-label text-label-sm text-slate-ink min-w-[68px] text-right font-semibold">
+                            ${line.totalAud.toFixed(2)}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="bg-canvas-bg border-border-subtle flex items-center justify-between border-t px-4 py-3">
+                    <span className="font-label text-label-md text-slate-ink">
+                      Estimated total
+                    </span>
+                    <span className="font-headline text-headline-md text-light-primary tabular-nums">
+                      ${totalCost.toFixed(2)}
+                    </span>
+                  </div>
                 </div>
               </section>
 
@@ -311,44 +472,61 @@ export default function VendorActionPlanPage() {
                   id="fulfillment-heading"
                   className="font-title text-title-md text-slate-ink"
                 >
-                  2. Where & How to Buy
+                  Vendor details
                 </h2>
-                <div className="bg-canvas-bg border-border-subtle flex flex-col gap-3.5 rounded-md border p-4">
+                <div className="bg-canvas-bg border-border-subtle flex flex-col gap-3.5 rounded border p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5">
                       <Store
-                        className="text-slate-muted mt-0.5 h-5 w-5"
+                        className="text-slate-muted mt-0.5 h-5 w-5 shrink-0"
                         aria-hidden
                       />
                       <div className="flex flex-col gap-0.5">
                         <span className="font-label text-label-md text-slate-ink">
-                          148 St Georges Terrace, Perth WA 6000
+                          {selected.address || "Address via vendor link"}
                         </span>
                         <span className="font-body text-body-sm text-slate-muted tabular-nums">
-                          3.4 km / 12 mins from {draft.location}
+                          {selected.distanceKm != null
+                            ? `${selected.distanceKm} km`
+                            : "Local delivery"}{" "}
+                          {selected.etaMinutes != null
+                            ? `· ~${selected.etaMinutes} mins`
+                            : ""}{" "}
+                          from {constraints.location || "venue"}
                         </span>
                       </div>
                     </div>
-                    <span className="bg-warning-soft border-warning-border text-on-warning-soft font-label text-label-sm inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1">
+                    <span className="bg-warning-soft border-warning-border text-on-warning-soft font-label text-label-sm inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1">
                       <Clock
                         className="text-warm-amber h-3.5 w-3.5"
                         aria-hidden
                       />
-                      Order before 10:30 AM tomorrow
+                      {selected.cutoffNote || "Order at least 3 hours ahead"}
                     </span>
                   </div>
                   <div className="border-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-                    <div className="flex items-center gap-2">
-                      <Phone className="text-slate-muted h-5 w-5" aria-hidden />
-                      <span className="font-label text-label-md text-slate-ink tabular-nums">
-                        (08) 6142 8890
+                    {selected.phone ? (
+                      <div className="flex items-center gap-2">
+                        <Phone
+                          className="text-slate-muted h-4 w-4"
+                          aria-hidden
+                        />
+                        <span className="font-label text-label-md text-slate-ink tabular-nums">
+                          {selected.phone}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="font-body text-body-sm text-slate-muted">
+                        Confirm delivery and menu online
                       </span>
-                    </div>
+                    )}
                     <a
-                      href="#catering-portal"
+                      href={vendorPortalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="border-border-strong bg-card-bg font-label text-label-sm text-slate-ink hover:bg-light-surface-container-low focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded border px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     >
-                      Direct Online Catering Portal
+                      Open map / menu
                       <ExternalLink
                         className="text-slate-muted h-4 w-4"
                         aria-hidden
@@ -367,51 +545,63 @@ export default function VendorActionPlanPage() {
                     id="script-heading"
                     className="font-title text-title-md text-slate-ink"
                   >
-                    3. Copy-Paste Order Script
+                    Message to send
                   </h2>
                   <button
                     type="button"
-                    onClick={copyScript}
+                    onClick={() => void copyScript()}
                     className="border-border-subtle bg-card-bg font-label text-label-sm text-slate-ink hover:bg-light-surface-container-low focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   >
                     <Copy className="text-slate-muted h-4 w-4" aria-hidden />
-                    {copied ? "Copied" : "Copy Order Text"}
+                    {copied ? "Copied" : "Copy message"}
                   </button>
                 </div>
                 <div className="bg-light-surface-container-low border-border-subtle rounded border p-4">
                   <pre className="font-body text-body-sm text-slate-ink leading-relaxed whitespace-pre-wrap">
-                    {ORDER_SCRIPT}
+                    {orderScript}
                   </pre>
                 </div>
               </section>
 
-              <div className="bg-warning-soft border-warning-border flex items-start gap-2.5 rounded border p-3.5">
-                <AlertTriangle
-                  className="text-warm-amber mt-0.5 h-5 w-5 shrink-0"
-                  aria-hidden
-                />
-                <p className="font-body text-body-sm text-on-warning-soft">
-                  Confirm GF/Halal sealed labeling with the vendor before
-                  finalizing payment.
-                </p>
-              </div>
+              {(allergyNotice ||
+                (selected.warnings && selected.warnings.length > 0)) && (
+                <div className="bg-warning-soft border-warning-border flex items-start gap-2.5 rounded border p-3.5">
+                  <AlertTriangle
+                    className="text-warm-amber mt-0.5 h-5 w-5 shrink-0"
+                    aria-hidden
+                  />
+                  <p className="font-body text-body-sm text-on-warning-soft">
+                    {selected.warnings?.[0] || allergyNotice}
+                  </p>
+                </div>
+              )}
             </div>
 
             <footer className="border-border-subtle bg-card-bg flex shrink-0 flex-col gap-2 border-t px-6 py-4">
               {exported && (
-                <div className="bg-primary-soft border-forest-emerald text-on-primary-soft font-label text-label-sm rounded border px-3 py-2 text-center">
-                  Plan summary copied to clipboard — ready to paste into Slack
-                  or email.
+                <div className="bg-primary-soft border-forest-emerald/40 text-on-primary-soft font-label text-label-sm rounded border px-3 py-2 text-center">
+                  Copied to clipboard.
                 </div>
               )}
-              <button
-                type="button"
-                onClick={exportPlan}
-                className="bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex w-full items-center justify-center gap-2 rounded px-5 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-              >
-                <Share className="h-5 w-5" aria-hidden />
-                Export Plan & Share with Team
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void exportPlan()}
+                  className="bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex flex-1 items-center justify-center gap-2 rounded px-5 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                >
+                  <Share className="h-4 w-4" aria-hidden />
+                  Copy full summary
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadPlan}
+                  aria-label="Download plan as text file"
+                  className="border-border-strong bg-card-bg text-slate-ink hover:bg-light-surface-container-low font-label text-label-md focus-visible:ring-forest-emerald inline-flex items-center justify-center gap-1.5 rounded border px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <Download className="h-4 w-4" aria-hidden />
+                  .txt
+                </button>
+              </div>
             </footer>
           </aside>
         </div>

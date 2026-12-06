@@ -8,36 +8,36 @@
   --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-label: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  /* CaterWise brand tokens (from frontend-mvp) */
-  --color-forest-emerald: #059669;
-  --color-warm-amber: #d97706;
-  --color-canvas-bg: #f8fafc;
+  /* CaterWise palette aligned with brand mark */
+  --color-forest-emerald: #266b46;
+  --color-warm-amber: #b3582b;
+  --color-canvas-bg: #f9f8f5;
   --color-card-bg: #ffffff;
-  --color-border-subtle: #e2e8f0;
-  --color-border-strong: #cbd5e1;
-  --color-slate-ink: #0f172a;
-  --color-slate-muted: #475569;
-  --color-primary-soft: #ecfdf5;
-  --color-on-primary-soft: #003825;
-  --color-warning-soft: #fffbeb;
-  --color-on-warning-soft: #92400e;
-  --color-warning-border: #fde68a;
-  --color-error: #ba1a1a;
+  --color-border-subtle: #e5e3dc;
+  --color-border-strong: #cbc8be;
+  --color-slate-ink: #181c18;
+  --color-slate-muted: #585f57;
+  --color-primary-soft: #eef5f0;
+  --color-on-primary-soft: #103b24;
+  --color-warning-soft: #fdf5ee;
+  --color-on-warning-soft: #7c3817;
+  --color-warning-border: #ecc8ae;
+  --color-error: #b42318;
   --color-on-error: #ffffff;
-  --color-error-soft: #fef2f2;
-  --color-on-error-soft: #991b1b;
-  --color-light-primary: #006c4a;
+  --color-error-soft: #fef3f2;
+  --color-on-error-soft: #8a1c14;
+  --color-light-primary: #12462b;
   --color-light-on-primary: #ffffff;
-  --color-light-secondary: #904d00;
+  --color-light-secondary: #8a431f;
   --color-light-on-secondary: #ffffff;
-  --color-light-surface: #f8fafc;
+  --color-light-surface: #f9f8f5;
   --color-light-surface-container-lowest: #ffffff;
-  --color-light-surface-container-low: #f1f5f9;
-  --color-light-surface-container: #e2e8f0;
-  --color-light-on-surface: #0f172a;
-  --color-light-on-surface-variant: #475569;
-  --color-light-outline: #94a3b8;
-  --color-light-outline-variant: #e2e8f0;
+  --color-light-surface-container-low: #f2f0ea;
+  --color-light-surface-container: #e7e5dd;
+  --color-light-on-surface: #181c18;
+  --color-light-on-surface-variant: #585f57;
+  --color-light-outline: #8d938b;
+  --color-light-outline-variant: #e5e3dc;
 
   /* shadcn fallbacks kept for existing Button */
   --color-border: hsl(var(--border));
@@ -101,6 +101,7 @@
 
 @layer base {
   :root {
+    --font-inter: "Inter";
     --background: 210 40% 98%;
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;

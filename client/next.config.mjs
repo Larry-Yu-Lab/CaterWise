@@ -11,6 +11,7 @@ const backendOrigin =
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  devIndicators: false,
   // MVP: expose AI_NAME / AI_API_KEY to the client so Setup AI can prefill from .env.
   // Prefer a server-side proxy before production; do not commit real keys.
   env: {

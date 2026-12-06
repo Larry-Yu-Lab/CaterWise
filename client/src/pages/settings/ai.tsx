@@ -1,14 +1,9 @@
-import {
-  ArrowLeft,
-  CheckCircle2,
-  KeyRound,
-  Server,
-  Sparkles,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2, KeyRound, Server } from "lucide-react";
 import Head from "next/head";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { CaterWiseLogo } from "@/components/brand/CaterWiseLogo";
 import {
   type AiProviderId,
   type AiSettings,
@@ -61,7 +56,7 @@ const MODEL_HINTS: Record<AiProviderId, string> = {
   openai: "e.g. gpt-4o-mini, gpt-4o, o3-mini",
   anthropic: "e.g. claude-3-5-haiku-latest, claude-sonnet-4-5",
   gemini: "e.g. gemini-2.0-flash, gemini-1.5-pro",
-  "openai-compatible": "Model id your endpoint expects",
+  "openai-compatible": "Model ID your endpoint expects",
 };
 
 export default function AiSetupPage() {
@@ -97,7 +92,6 @@ export default function AiSetupPage() {
         next.baseUrl = "";
         next.model = "";
       } else if (partial.provider) {
-        // Keep typed values only if user already entered them; otherwise empty + placeholder examples.
         next.baseUrl = "";
         next.model = "";
       }
@@ -158,59 +152,62 @@ export default function AiSetupPage() {
   return (
     <>
       <Head>
-        <title>Setup AI — CaterWise</title>
+        <title>AI settings | CaterWise</title>
       </Head>
       <main className="bg-canvas-bg text-slate-ink min-h-screen">
         <div className="border-border-subtle bg-card-bg border-b">
           <div className="mx-auto flex h-16 max-w-[800px] items-center justify-between px-4 sm:px-8">
-            <Link
-              href="/plan"
-              className="font-label text-label-md text-slate-muted hover:text-slate-ink inline-flex items-center gap-2"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden />
-              Back to planning
-            </Link>
+            <div className="flex items-center gap-4">
+              <Link
+                href="/"
+                aria-label="CaterWise home"
+                className="focus-visible:ring-forest-emerald inline-flex items-center rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <CaterWiseLogo variant="wordmark" size="xs" />
+              </Link>
+              <span className="bg-border-subtle h-5 w-px" aria-hidden="true" />
+              <Link
+                href="/plan"
+                className="font-label text-label-md text-slate-muted hover:text-slate-ink inline-flex items-center gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                Back to planning
+              </Link>
+            </div>
             <span
               className={cn(
-                "font-label text-label-sm inline-flex items-center gap-2 rounded-full border px-3 py-1.5",
+                "font-label text-label-sm inline-flex items-center gap-2 rounded border px-3 py-1.5",
                 connected
-                  ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
-                  : "bg-error-soft border-error/30 text-on-error-soft",
+                  ? "bg-primary-soft border-forest-emerald/40 text-on-primary-soft"
+                  : "border-border-subtle bg-light-surface-container-low text-slate-muted",
               )}
             >
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  connected ? "bg-forest-emerald" : "bg-error",
-                )}
-                aria-hidden
-              />
-              {connected ? "AI connected" : "AI not configured"}
+              {connected && (
+                <span
+                  className="bg-forest-emerald h-2 w-2 rounded-full"
+                  aria-hidden
+                />
+              )}
+              {connected ? "AI connected" : "Using local planner"}
             </span>
           </div>
         </div>
 
         <div className="mx-auto flex max-w-[800px] flex-col gap-6 px-4 py-10 sm:px-8">
           <header className="flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="text-forest-emerald h-5 w-5" aria-hidden />
-              <h1 className="font-headline text-headline-lg text-slate-ink">
-                Setup AI Provider
-              </h1>
-            </div>
+            <h1 className="font-headline text-headline-lg text-slate-ink">
+              AI provider
+            </h1>
             <p className="font-body text-body-md text-slate-muted text-pretty">
-              Prefer <code className="font-mono text-xs">AI_NAME</code> +{" "}
+              Optional. CaterWise works out of the box with its local planner.
+              To connect an LLM instead, set{" "}
+              <code className="font-mono text-xs">AI_NAME</code> and{" "}
               <code className="font-mono text-xs">AI_API_KEY</code> in{" "}
-              <code className="font-mono text-xs">client/.env</code> (restart
-              Next after changes). Prefill is not enough —{" "}
-              <strong className="font-label text-slate-ink">
-                AI connected
-              </strong>{" "}
-              turns green only after a live provider check succeeds. Defaults
-              (e.g. local Ollama) fail that check if nothing is running.
+              <code className="font-mono text-xs">client/.env</code> (and
+              restart Next.js) or test a provider for this session below.
             </p>
             {fromEnv && (
-              <p className="font-label text-label-sm text-on-primary-soft bg-primary-soft border-forest-emerald inline-flex w-fit items-center gap-2 rounded border px-3 py-1.5">
+              <p className="font-label text-label-sm text-on-primary-soft bg-primary-soft border-forest-emerald/40 inline-flex w-fit items-center gap-2 rounded border px-3 py-1.5">
                 <CheckCircle2 className="h-4 w-4" aria-hidden />
                 Loaded from .env
               </p>
@@ -218,13 +215,13 @@ export default function AiSetupPage() {
           </header>
 
           {appliedBanner && (
-            <div className="bg-primary-soft border-forest-emerald text-on-primary-soft font-label text-label-sm flex items-center gap-2 rounded border px-3 py-2">
+            <div className="bg-primary-soft border-forest-emerald/40 text-on-primary-soft font-label text-label-sm flex items-center gap-2 rounded border px-3 py-2">
               <CheckCircle2
                 className="text-forest-emerald h-4 w-4"
                 aria-hidden
               />
-              {successDetail ?? "Provider reachable."} Session only — not saved
-              to disk.
+              {successDetail ?? "Connected."} Active for this session only (not
+              saved to disk).
             </div>
           )}
 
@@ -244,12 +241,12 @@ export default function AiSetupPage() {
                   {
                     id: "local" as const,
                     title: "Local",
-                    desc: "Run models on your machine — no cloud API key required.",
+                    desc: "Run a local model on your machine without a cloud API key.",
                     icon: Server,
                   },
                   {
                     id: "remote" as const,
-                    title: "Remote / cloud",
+                    title: "Cloud API",
                     desc: "Use OpenAI, Anthropic, Gemini, or a hosted OpenAI-compatible API.",
                     icon: KeyRound,
                   },
@@ -260,7 +257,7 @@ export default function AiSetupPage() {
                   type="button"
                   onClick={() => patch({ deployment: option.id })}
                   className={cn(
-                    "flex flex-col gap-2 rounded-md border p-4 text-left transition-colors",
+                    "flex flex-col gap-2 rounded border p-4 text-left transition-colors",
                     form.deployment === option.id
                       ? "border-forest-emerald bg-primary-soft"
                       : "border-border-subtle hover:bg-light-surface-container-low",
@@ -297,7 +294,7 @@ export default function AiSetupPage() {
                 <label
                   key={provider.id}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-md border px-4 py-3",
+                    "flex cursor-pointer items-start gap-3 rounded border px-4 py-3",
                     form.provider === provider.id
                       ? "border-forest-emerald bg-primary-soft"
                       : "border-border-subtle hover:bg-light-surface-container-low",
@@ -405,7 +402,7 @@ export default function AiSetupPage() {
               disabled={!formReady || verifying}
               className="bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex items-center justify-center rounded px-5 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {verifying ? "Testing connection…" : "Test & connect"}
+              {verifying ? "Testing connection..." : "Test connection"}
             </button>
             <button
               type="button"
