@@ -8,6 +8,8 @@ import type {
 
 import {
   DEFAULT_VENUE,
+  type FoodOptionId,
+  formatFoodSelection,
   MENU,
   type MenuItem,
   SHOPS,
@@ -135,19 +137,116 @@ function cheapestItem(
   return matches[0] ?? null;
 }
 
+function inferFoodCategoriesFromNotes(
+  notes: string,
+): Exclude<FoodOptionId, "any">[] {
+  const lower = notes.toLowerCase();
+  const matched: Exclude<FoodOptionId, "any">[] = [];
+  if (
+    /\b(?:sandwich|sandwiches|wrap|wraps|focaccia|baguette|sub|rolls?)\b/.test(
+      lower,
+    )
+  ) {
+    matched.push("sandwiches");
+  }
+  if (/\b(?:salad|salads|bowl|bowls|poke|grain)\b/.test(lower)) {
+    matched.push("bowls");
+  }
+  if (
+    /\b(?:asian|noodle|noodles|rice|sushi|bento|dumpling|dumplings|gyoza|thai|vietnamese|banh\s*mi|indian|curry|curries|teriyaki|pad\s*thai)\b/.test(
+      lower,
+    )
+  ) {
+    matched.push("asian");
+  }
+  if (
+    /\b(?:bbq|barbecue|burger|burgers|slider|sliders|grill|grilled|smoked)\b/.test(
+      lower,
+    )
+  ) {
+    matched.push("bbq");
+  }
+  if (/\b(?:pizza|pizzeria|pizzas|margherita|pepperoni)\b/.test(lower)) {
+    matched.push("pizza");
+  }
+  if (
+    /\b(?:mexican|taco|tacos|burrito|burritos|quesadilla|fajita|nacho|nachos)\b/.test(
+      lower,
+    )
+  ) {
+    matched.push("mexican");
+  }
+  if (
+    /\b(?:grazing|mezze|pastry|pastries|morning\s*tea|afternoon\s*tea|cheese|canape|canapes|finger\s*food)\b/.test(
+      lower,
+    )
+  ) {
+    matched.push("grazing");
+  }
+  return matched;
+}
+
+function resolveCandidateShops(constraints: EventConstraints): VendorShop[] {
+  const rawTypes = (constraints.foodTypes ?? []).filter((t) => t !== "any");
+  const hasAny = (constraints.foodTypes ?? []).includes("any");
+  const notes = (constraints.foodNotes ?? "").trim();
+
+  if (rawTypes.length > 0) {
+    const filtered = SHOPS.filter((s) => rawTypes.includes(s.foodType));
+    if (filtered.length > 0) return filtered;
+  }
+
+  if (notes && (!hasAny || rawTypes.length === 0)) {
+    const inferred = inferFoodCategoriesFromNotes(notes);
+    if (inferred.length > 0) {
+      const filtered = SHOPS.filter((s) => inferred.includes(s.foodType));
+      if (filtered.length > 0) return filtered;
+    }
+  }
+
+  return SHOPS;
+}
+
 type EvaluatedShop = {
   shop: VendorShop;
   option: AiPizzeriaOption;
   score: number;
   hasAllDiets: boolean;
   underBudget: boolean;
+  idealUnits: number;
 };
+
+function computeIdealUnits(
+  shop: VendorShop,
+  req: PizzaRequirements,
+  constraints: EventConstraints,
+  bufferMultiplier: number,
+): number {
+  const guests = Math.max(1, Math.round(constraints.guestCount));
+  if (shop.foodType === "pizza") {
+    if (bufferMultiplier === 1) return req.idealPizzaCount;
+    return Math.max(
+      1,
+      bufferMultiplier > 1
+        ? Math.max(
+            req.idealPizzaCount + 1,
+            Math.round(req.idealPizzaCount * bufferMultiplier),
+          )
+        : Math.round(req.idealPizzaCount * bufferMultiplier),
+    );
+  }
+  const factor =
+    Math.max(0.75, constraints.ageFactor * constraints.durationFactor) *
+    bufferMultiplier;
+  return Math.max(1, Math.ceil((guests * factor) / shop.servesPerUnit));
+}
 
 function evaluateShop(
   shop: VendorShop,
   req: PizzaRequirements,
   constraints: EventConstraints,
   coords: { latitude: number; longitude: number },
+  bufferMultiplier: number,
 ): EvaluatedShop {
   const shopMenu = MENU.filter((m) => m.shopId === shop.shopId);
   const distanceKm = calculateDistanceKm(
@@ -157,6 +256,12 @@ function evaluateShop(
     shop.longitude,
   );
   const etaMinutes = estimateEtaMinutes(distanceKm);
+  const idealUnits = computeIdealUnits(
+    shop,
+    req,
+    constraints,
+    bufferMultiplier,
+  );
 
   const veganItem = cheapestItem(shopMenu, "vegan");
   const vegItem = cheapestItem(shopMenu, "vegetarian");
@@ -166,78 +271,86 @@ function evaluateShop(
   let hasAllDiets = true;
   const orderLines: OrderBreakdownLine[] = [];
 
-  const pizzasForGuests = (count: number) =>
-    Math.ceil((count * req.slicesPerPerson) / 8);
+  const unitsForGuests = (count: number) => {
+    if (shop.foodType === "pizza") {
+      return Math.max(1, Math.ceil((count * req.slicesPerPerson) / 8));
+    }
+    const factor =
+      Math.max(0.75, constraints.ageFactor * constraints.durationFactor) *
+      bufferMultiplier;
+    return Math.max(1, Math.ceil((count * factor) / shop.servesPerUnit));
+  };
 
   if (req.veganGuests > 0) {
-    const qty = pizzasForGuests(req.veganGuests);
+    const qty = unitsForGuests(req.veganGuests);
     const chosen = veganItem ?? vegItem ?? shopMenu[0];
     if (!veganItem) {
       hasAllDiets = false;
       warnings.push(
-        "No dedicated vegan pizza on menu. Margherita substituted; confirm vegan cheese with the shop.",
+        "No dedicated vegan option on menu. Vegetarian item substituted; confirm vegan prep with the shop.",
       );
     }
     if (chosen) {
       orderLines.push({
         label: veganItem
-          ? `${chosen.pizzaName} (Vegan)`
-          : `${chosen.pizzaName} (confirm vegan cheese)`,
+          ? `${chosen.itemName} (Vegan)`
+          : `${chosen.itemName} (confirm vegan)`,
         quantity: qty,
         unitPriceAud: chosen.price,
         totalAud: qty * chosen.price,
-        slices: qty * chosen.slices,
+        slices: chosen.slices ? qty * chosen.slices : undefined,
         dietaryType: "vegan",
       });
     }
   }
 
   if (req.vegetarianGuests > 0) {
-    const qty = pizzasForGuests(req.vegetarianGuests);
+    const qty = unitsForGuests(req.vegetarianGuests);
     const chosen = vegItem ?? veganItem ?? shopMenu[0];
     if (chosen) {
       orderLines.push({
-        label: `${chosen.pizzaName} (Vegetarian)`,
+        label: `${chosen.itemName} (Vegetarian)`,
         quantity: qty,
         unitPriceAud: chosen.price,
         totalAud: qty * chosen.price,
-        slices: qty * chosen.slices,
+        slices: chosen.slices ? qty * chosen.slices : undefined,
         dietaryType: "vegetarian",
       });
     }
   }
 
   if (req.glutenFreeGuests > 0) {
-    const qty = pizzasForGuests(req.glutenFreeGuests);
+    const qty = unitsForGuests(req.glutenFreeGuests);
     const chosen = vegItem ?? nonVegItem ?? shopMenu[0];
-    const gfSurcharge = 3;
+    const gfSurcharge =
+      shop.foodType === "pizza" ? 3 : shop.servesPerUnit >= 4 ? 6 : 2;
     if (chosen) {
       const unitPrice = chosen.price + gfSurcharge;
       orderLines.push({
-        label: `${chosen.pizzaName} (Gluten-Free base)`,
+        label: `${chosen.itemName} (Gluten-free)`,
         quantity: qty,
         unitPriceAud: unitPrice,
         totalAud: qty * unitPrice,
-        slices: qty * chosen.slices,
+        slices: chosen.slices ? qty * chosen.slices : undefined,
         dietaryType: "gluten-free",
       });
     }
   }
 
   if (req.halalGuests > 0) {
-    const qty = pizzasForGuests(req.halalGuests);
+    const qty = unitsForGuests(req.halalGuests);
     const chosen = nonVegItem ?? vegItem ?? shopMenu[0];
     if (!shop.supportsHalal) {
       hasAllDiets = false;
       warnings.push(
-        "Halal meat is not confirmed at this shop. Vegetarian pizzas substituted; confirm prep before ordering.",
+        "Halal meat is not confirmed at this shop. Vegetarian items substituted; confirm prep before ordering.",
       );
     }
     if (chosen) {
       orderLines.push({
         label: shop.supportsHalal
-          ? `${chosen.pizzaName} (Halal)`
-          : `${vegItem?.pizzaName ?? chosen.pizzaName} (Halal, vegetarian)`,
+          ? `${chosen.itemName} (Halal)`
+          : `${vegItem?.itemName ?? chosen.itemName} (Halal, vegetarian)`,
         quantity: qty,
         unitPriceAud: shop.supportsHalal
           ? chosen.price
@@ -247,53 +360,55 @@ function evaluateShop(
           (shop.supportsHalal
             ? chosen.price
             : (vegItem?.price ?? chosen.price)),
-        slices: qty * chosen.slices,
+        slices: chosen.slices ? qty * chosen.slices : undefined,
         dietaryType: "halal",
       });
     }
   }
 
   if (req.nutFreeGuests > 0) {
-    const qty = pizzasForGuests(req.nutFreeGuests);
+    const qty = unitsForGuests(req.nutFreeGuests);
     const chosen = vegItem ?? nonVegItem ?? shopMenu[0];
     if (chosen) {
       orderLines.push({
-        label: `${chosen.pizzaName} (Nut-Free sealed)`,
+        label: `${chosen.itemName} (Nut-free sealed)`,
         quantity: qty,
         unitPriceAud: chosen.price,
         totalAud: qty * chosen.price,
-        slices: qty * chosen.slices,
+        slices: chosen.slices ? qty * chosen.slices : undefined,
         dietaryType: "nut-free",
       });
     }
   }
 
   for (const custom of req.customDietary) {
-    const qty = pizzasForGuests(custom.count);
+    const qty = unitsForGuests(custom.count);
     const chosen = vegItem ?? nonVegItem ?? shopMenu[0];
     if (chosen) {
       orderLines.push({
-        label: `${chosen.pizzaName} (${custom.name})`,
+        label: `${chosen.itemName} (${custom.name})`,
         quantity: qty,
         unitPriceAud: chosen.price,
         totalAud: qty * chosen.price,
-        slices: qty * chosen.slices,
+        slices: chosen.slices ? qty * chosen.slices : undefined,
         dietaryType: custom.name.toLowerCase(),
       });
     }
   }
 
-  const allocatedPizzas = orderLines.reduce((sum, l) => sum + l.quantity, 0);
-  const remainingPizzas = Math.max(0, req.idealPizzaCount - allocatedPizzas);
-  if (remainingPizzas > 0) {
+  const allocatedUnits = orderLines.reduce((sum, l) => sum + l.quantity, 0);
+  const remainingUnits = Math.max(0, idealUnits - allocatedUnits);
+  if (remainingUnits > 0) {
     const stdChoice = nonVegItem ?? vegItem ?? shopMenu[0];
     if (stdChoice) {
       orderLines.push({
-        label: `${stdChoice.pizzaName} (Standard)`,
-        quantity: remainingPizzas,
+        label: `${stdChoice.itemName} (Standard)`,
+        quantity: remainingUnits,
         unitPriceAud: stdChoice.price,
-        totalAud: remainingPizzas * stdChoice.price,
-        slices: remainingPizzas * stdChoice.slices,
+        totalAud: remainingUnits * stdChoice.price,
+        slices: stdChoice.slices
+          ? remainingUnits * stdChoice.slices
+          : undefined,
         dietaryType: "standard",
       });
     }
@@ -329,9 +444,9 @@ function evaluateShop(
     hasAllDiets &&
     req.veganGuests + req.glutenFreeGuests + req.halalGuests > 0
   ) {
-    whyParts.push("Covers all dietary requests");
+    whyParts.push(`${shop.cuisineLabel} · covers all dietary requests`);
   } else {
-    whyParts.push(`Rated ${shop.rating.toFixed(1)}/5`);
+    whyParts.push(`${shop.cuisineLabel} · rated ${shop.rating.toFixed(1)}/5`);
   }
   whyParts.push(`${distanceKm.toFixed(1)} km (${etaMinutes} min est.)`);
   whyParts.push(`$${shop.deliveryFee} delivery`);
@@ -343,6 +458,8 @@ function evaluateShop(
   const option: AiPizzeriaOption = {
     id: `engine-${shop.shopId.toLowerCase()}`,
     name: shop.shopName,
+    cuisine: shop.cuisineLabel,
+    unitLabel: shop.unitPlural,
     address: shop.address,
     why: whyParts.join(" · "),
     link: mapsLink,
@@ -358,7 +475,7 @@ function evaluateShop(
     dataStatus: VENDOR_DATA_STATUS,
   };
 
-  return { shop, option, score, hasAllDiets, underBudget };
+  return { shop, option, score, hasAllDiets, underBudget, idealUnits };
 }
 
 export type EngineFeedbackOptions = {
@@ -447,11 +564,15 @@ function parseFeedbackDirectives(
       for (const shop of SHOPS) {
         const shortName = shop.shopName.toLowerCase();
         const letter = shopLetters[shop.shopId] ?? "";
+        const skipWords = new Set(["perth", "south", "west", "east", "mount"]);
         if (
           (letter && lower.includes(letter)) ||
           shortName
-            .split(/[\s.]+/)
-            .some((word) => word.length > 3 && lower.includes(word))
+            .split(/[\s.&]+/)
+            .some(
+              (word) =>
+                word.length > 3 && !skipWords.has(word) && lower.includes(word),
+            )
         ) {
           excludedShopIds.add(shop.shopId);
           appliedLabels.push(`Skipped ${shop.shopName}`);
@@ -465,7 +586,7 @@ function parseFeedbackDirectives(
       )
     ) {
       const prevTop = previousReply?.pizzerias?.[0];
-      if (prevTop?.id.startsWith("engine-s")) {
+      if (prevTop?.id.startsWith("engine-")) {
         const sid = prevTop.id.replace("engine-", "").toUpperCase();
         excludedShopIds.add(sid);
         appliedLabels.push(`Swapped out ${prevTop.name}`);
@@ -500,24 +621,8 @@ export function runPlanningEngine(
   );
 
   const baseReq = calculatePizzaRequirements(payload);
-  const adjustedIdeal =
-    directives.bufferMultiplier === 1
-      ? baseReq.idealPizzaCount
-      : Math.max(
-          1,
-          directives.bufferMultiplier > 1
-            ? Math.max(
-                baseReq.idealPizzaCount + 1,
-                Math.round(
-                  baseReq.idealPizzaCount * directives.bufferMultiplier,
-                ),
-              )
-            : Math.round(baseReq.idealPizzaCount * directives.bufferMultiplier),
-        );
-
   const req: PizzaRequirements = {
     ...baseReq,
-    idealPizzaCount: adjustedIdeal,
     veganGuests: baseReq.veganGuests + directives.extraDietGuests.vegan,
     vegetarianGuests:
       baseReq.vegetarianGuests + directives.extraDietGuests.vegetarian,
@@ -527,13 +632,19 @@ export function runPlanningEngine(
     nutFreeGuests: baseReq.nutFreeGuests + directives.extraDietGuests.nutFree,
   };
 
-  const eligibleShops = SHOPS.filter(
+  const categoryShops = resolveCandidateShops(payload);
+  const eligibleShops = categoryShops.filter(
     (s) => !directives.excludedShopIds.has(s.shopId),
   );
-  const shopsPool = eligibleShops.length >= 2 ? eligibleShops : SHOPS;
+  const shopsPool =
+    eligibleShops.length >= 2
+      ? eligibleShops
+      : eligibleShops.length >= 1
+        ? eligibleShops
+        : categoryShops;
 
   const evaluated = shopsPool.map((shop) =>
-    evaluateShop(shop, req, payload, coords),
+    evaluateShop(shop, req, payload, coords, directives.bufferMultiplier),
   );
 
   const byScore = [...evaluated].sort((a, b) => {
@@ -559,13 +670,24 @@ export function runPlanningEngine(
       (b.option.estimatedCostAud ?? Infinity),
   );
 
+  const optionA = byScore[0];
+  const optionB =
+    directives.priority === "cost"
+      ? (byScore[1] ?? byScore[0])
+      : (byCost.find((e) => e.shop.shopId !== optionA?.shop.shopId) ??
+        byScore[1] ??
+        byScore[0]);
+
+  const unitLabel = optionA?.shop.unitPlural ?? "items";
+  const idealUnits = optionA?.idealUnits ?? req.idealPizzaCount;
+
   const cheapest = byCost[0];
   const cheapestCost = cheapest?.option.estimatedCostAud ?? 0;
   const budget = Math.max(0, payload.budget);
   const underBudgetCount = evaluated.filter((e) => e.underBudget).length;
   const budgetRealistic = budget >= cheapestCost && cheapestCost > 0;
 
-  let affordablePizzas = req.idealPizzaCount;
+  let affordableUnits = idealUnits;
   if (!budgetRealistic && cheapest) {
     const foodBudget = Math.max(0, budget - cheapest.shop.deliveryFee);
     const shopMenu = MENU.filter((m) => m.shopId === cheapest.shop.shopId);
@@ -573,24 +695,21 @@ export function runPlanningEngine(
       shopMenu.length > 0
         ? shopMenu.reduce((sum, m) => sum + m.price, 0) / shopMenu.length
         : 15;
-    affordablePizzas = Math.max(0, Math.floor(foodBudget / avgPrice));
+    affordableUnits = Math.max(0, Math.floor(foodBudget / avgPrice));
   }
 
-  const pizzaCount = budgetRealistic ? req.idealPizzaCount : affordablePizzas;
+  const itemCount = budgetRealistic ? idealUnits : affordableUnits;
   const smallGroupNote =
-    payload.guestCount > 0 && payload.guestCount < 10
-      ? " (small group order)"
-      : "";
-  const budgetNote = budgetRealistic
-    ? `$${budget.toLocaleString()} covers ${req.idealPizzaCount} pizzas${smallGroupNote} (${underBudgetCount} of ${evaluated.length} local shops fit your budget).`
-    : `Budget of $${budget.toLocaleString()} is below the lowest estimate ($${cheapestCost} for ${req.idealPizzaCount} pizzas). At this budget, you can order about ${affordablePizzas} pizzas before delivery.`;
+    payload.guestCount > 0 && payload.guestCount < 10 ? " (small group)" : "";
+  const foodSelection = formatFoodSelection(
+    payload.foodTypes,
+    payload.foodNotes,
+  );
+  const foodSuffix = foodSelection ? ` (${foodSelection})` : "";
 
-  const optionA = byScore[0];
-  const optionB =
-    directives.priority === "cost"
-      ? (byScore[1] ?? byScore[0])
-      : (byCost.find((e) => e.shop.shopId !== optionA.shop.shopId) ??
-        byScore[1]);
+  const budgetNote = budgetRealistic
+    ? `$${budget.toLocaleString()} covers ${idealUnits} ${unitLabel}${smallGroupNote}${foodSuffix} (${underBudgetCount} of ${evaluated.length} local shops fit your budget).`
+    : `Budget of $${budget.toLocaleString()} is below the lowest estimate ($${cheapestCost} for ${idealUnits} ${unitLabel}). At this budget, you can order about ${affordableUnits} ${unitLabel} before delivery.`;
 
   const topIds = new Set(
     [optionA?.shop.shopId, optionB?.shop.shopId].filter(Boolean),
@@ -600,41 +719,48 @@ export function runPlanningEngine(
     .map((e) => e.option);
 
   const pizzerias = [optionA?.option, optionB?.option].filter(
-    (p): p is AiPizzeriaOption => Boolean(p),
+    (p, idx, arr): p is AiPizzeriaOption =>
+      Boolean(p) && arr.findIndex((x) => x?.id === p?.id) === idx,
   );
 
-  const formatPizzeriaText = (idx: number, p: AiPizzeriaOption) =>
+  const formatVendorText = (idx: number, p: AiPizzeriaOption) =>
     [
-      `Pizzeria ${idx}:`,
+      `Option ${idx}:`,
       `- Name: ${p.name}`,
+      p.cuisine ? `- Cuisine: ${p.cuisine}` : null,
       `- Address: ${p.address}`,
       `- Why it fits: ${p.why}`,
       `- Estimated cost AUD: ${p.estimatedCostAud ?? 0}`,
       `- ETA minutes: ${p.etaMinutes ?? 0}`,
       `- Link: ${p.link}`,
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
   const reply = [
     `Budget check: ${budgetRealistic ? "realistic" : "not realistic"}`,
-    `Ideal pizzas for guests: ${req.idealPizzaCount}`,
-    `Number of pizza: ${pizzaCount}`,
+    `Ideal quantity (${unitLabel}): ${idealUnits}`,
+    `Order quantity (${unitLabel}): ${itemCount}`,
     `Budget note: ${budgetNote}`,
     "",
-    pizzerias[0] ? formatPizzeriaText(1, pizzerias[0]) : "",
+    pizzerias[0] ? formatVendorText(1, pizzerias[0]) : "",
     "",
-    pizzerias[1] ? formatPizzeriaText(2, pizzerias[1]) : "",
+    pizzerias[1] ? formatVendorText(2, pizzerias[1]) : "",
   ]
     .filter(Boolean)
     .join("\n");
 
   return {
     reply,
-    model: "Sample Perth menus",
+    model: "Sample Perth caterers",
     provider: "CaterWise",
     prompt: "Local planner",
     createdAt: new Date().toISOString(),
-    pizzaCount,
-    idealPizzaCount: req.idealPizzaCount,
+    pizzaCount: itemCount,
+    idealPizzaCount: idealUnits,
+    itemCount,
+    idealItemCount: idealUnits,
+    itemUnit: unitLabel,
     budgetRealistic,
     budgetNote,
     pizzerias,
@@ -649,39 +775,43 @@ export function runPlanningEngine(
 export function buildOrderBreakdown(
   vendor: AiPizzeriaOption,
   constraints: EventConstraints,
-  pizzaCount: number | null,
+  itemCount: number | null,
 ): {
   lines: OrderBreakdownLine[];
+  totalItems: number;
   totalPizzas: number;
   totalSlices: number;
+  unitLabel: string;
   totalCost: number;
 } {
   if (vendor.orderLines && vendor.orderLines.length > 0) {
-    const pizzaLines = vendor.orderLines.filter((l) => !l.muted);
-    const totalPizzas = pizzaLines.reduce((sum, l) => sum + l.quantity, 0);
-    const totalSlices = pizzaLines.reduce(
-      (sum, l) => sum + (l.slices ?? l.quantity * 8),
-      0,
-    );
+    const itemLines = vendor.orderLines.filter((l) => !l.muted);
+    const totalItems = itemLines.reduce((sum, l) => sum + l.quantity, 0);
+    const totalSlices = itemLines.reduce((sum, l) => sum + (l.slices ?? 0), 0);
+    const unitLabel =
+      vendor.unitLabel ?? (totalSlices > 0 ? "pizzas" : "items");
     const totalCost = vendor.orderLines.reduce((sum, l) => sum + l.totalAud, 0);
     return {
       lines: vendor.orderLines,
-      totalPizzas,
+      totalItems,
+      totalPizzas: totalItems,
       totalSlices,
+      unitLabel,
       totalCost,
     };
   }
 
   const req = calculatePizzaRequirements(constraints);
-  const targetPizzas = Math.max(1, pizzaCount ?? req.idealPizzaCount);
-  const estimatedTotal = vendor.estimatedCostAud ?? targetPizzas * 18 + 10;
+  const unitLabel = vendor.unitLabel ?? "items";
+  const targetItems = Math.max(1, itemCount ?? req.idealPizzaCount);
+  const estimatedTotal = vendor.estimatedCostAud ?? targetItems * 18 + 10;
   const deliveryFee =
     vendor.deliveryFeeAud ??
     (estimatedTotal > 30 ? Math.min(20, Math.round(estimatedTotal * 0.05)) : 0);
-  const foodTotal = Math.max(targetPizzas, estimatedTotal - deliveryFee);
+  const foodTotal = Math.max(targetItems, estimatedTotal - deliveryFee);
   const unitPrice = Math.max(
     1,
-    Math.round((foodTotal / targetPizzas) * 100) / 100,
+    Math.round((foodTotal / targetItems) * 100) / 100,
   );
 
   const lines: OrderBreakdownLine[] = [];
@@ -690,34 +820,36 @@ export function buildOrderBreakdown(
 
   for (const tag of active) {
     const needed = Math.min(
-      targetPizzas - assigned,
-      Math.max(1, Math.ceil((tag.count * req.slicesPerPerson) / 8)),
+      targetItems - assigned,
+      Math.max(
+        1,
+        Math.round(
+          (tag.count / Math.max(1, constraints.guestCount)) * targetItems,
+        ),
+      ),
     );
     if (needed <= 0) break;
     assigned += needed;
     lines.push({
-      label: `Large Pizzas (${tag.name})`,
+      label: `${tag.name} catering selection`,
       quantity: needed,
       unitPriceAud: unitPrice,
       totalAud: Math.round(needed * unitPrice * 100) / 100,
-      slices: needed * 8,
       dietaryType: tag.name.toLowerCase(),
     });
   }
 
-  const remaining = Math.max(0, targetPizzas - assigned);
+  const remaining = Math.max(0, targetItems - assigned);
   if (remaining > 0) {
     lines.push({
-      label: "Large Pizzas (Classic Assorted)",
+      label: "Standard catering selection",
       quantity: remaining,
       unitPriceAud: unitPrice,
       totalAud: Math.round(remaining * unitPrice * 100) / 100,
-      slices: remaining * 8,
       dietaryType: "standard",
     });
   }
 
-  // Reconcile rounding difference on the largest pizza line so totals match
   const currentFood = lines.reduce((sum, l) => sum + l.totalAud, 0);
   const diff = Math.round((foodTotal - currentFood) * 100) / 100;
   if (lines.length > 0 && Math.abs(diff) > 0.01) {
@@ -740,8 +872,10 @@ export function buildOrderBreakdown(
 
   return {
     lines,
-    totalPizzas: targetPizzas,
-    totalSlices: targetPizzas * 8,
+    totalItems: targetItems,
+    totalPizzas: targetItems,
+    totalSlices: 0,
+    unitLabel,
     totalCost,
   };
 }
@@ -791,6 +925,12 @@ export function buildOrderScript(
     .map((l) => `- ${l.quantity}x ${l.label}`)
     .join("\n");
 
+  const foodNotesLine = constraints.foodNotes?.trim()
+    ? `\n\nFood preference: ${constraints.foodNotes.trim()}`
+    : "";
+
+  const itemNoun =
+    vendor.unitLabel === "pizzas" ? "standard pizzas" : "standard items";
   const activeDietary = constraints.dietary.filter(
     (d) => d.active && d.count > 0,
   );
@@ -798,12 +938,10 @@ export function buildOrderScript(
     activeDietary.length > 0
       ? `\n\nPlease seal and label the dietary boxes (${activeDietary
           .map((d) => `${d.count} ${d.name}`)
-          .join(
-            ", ",
-          )}) separately from the standard pizzas to avoid cross-contact.`
+          .join(", ")}) separately from the ${itemNoun} to avoid cross-contact.`
       : "";
 
-  return `Hi ${vendor.name} team,\n\nWe would like to place a catering order for ${constraints.guestCount} guests at ${venue} on ${dateLabel}, arriving by ${arrivalLabel} (for ${serviceLabel} service).\n\nOrder:\n${orderLinesText}${dietaryNote}\n\nThanks!`;
+  return `Hi ${vendor.name} team,\n\nWe would like to place a catering order for ${constraints.guestCount} guests at ${venue} on ${dateLabel}, arriving by ${arrivalLabel} (for ${serviceLabel} service).\n\nOrder:\n${orderLinesText}${foodNotesLine}${dietaryNote}\n\nThanks!`;
 }
 
 export function buildTeamExportText(
@@ -820,13 +958,20 @@ export function buildTeamExportText(
     )
     .join("\n");
 
+  const foodSelection = formatFoodSelection(
+    constraints.foodTypes,
+    constraints.foodNotes,
+  );
+
   return [
     `CaterWise order summary`,
     `Vendor: ${vendor.name}`,
+    vendor.cuisine ? `Cuisine: ${vendor.cuisine}` : null,
     `Address: ${vendor.address || "See map link"}`,
     vendor.phone ? `Phone: ${vendor.phone}` : null,
     vendor.link ? `Link: ${vendor.link}` : null,
     `Venue: ${constraints.location || "TBD"}`,
+    foodSelection ? `Food: ${foodSelection}` : null,
     `Event: ${constraints.guestCount} guests · ${formatReadableDate(constraints.eventDate)} at ${formatReadableTime(constraints.eventTime)}`,
     `Budget: ${constraints.budget > 0 ? `$${constraints.budget.toLocaleString()}` : "TBD"}`,
     ``,

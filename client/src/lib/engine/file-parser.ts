@@ -7,6 +7,7 @@ import {
   type DietaryTag,
   DURATION_OPTIONS,
 } from "@/data/mock-plan";
+import { type FoodOptionId, formatFoodSelection } from "@/lib/engine/vendors";
 
 export type ParsedFileResult = {
   ok: true;
@@ -35,6 +36,38 @@ const DIET_PATTERNS: { key: string; label: string; regex: RegExp }[] = [
     key: "df",
     label: "Dairy-Free",
     regex: /\b(?:dairy[- ]?free|lactose[- ]?free)\b/i,
+  },
+];
+
+const FOOD_PATTERNS: { id: Exclude<FoodOptionId, "any">; regex: RegExp }[] = [
+  {
+    id: "sandwiches",
+    regex:
+      /\b(?:sandwich|sandwiches|wrap|wraps|focaccia|baguette|bakery platters?)\b/i,
+  },
+  {
+    id: "bowls",
+    regex:
+      /\b(?:salad bowls?|grain bowls?|salads?\s*&\s*bowls?|poke bowls?)\b/i,
+  },
+  {
+    id: "asian",
+    regex:
+      /\b(?:asian|noodles?|fried rice|sushi|bento|dumplings?|gyoza|thai|vietnamese|banh\s*mi|indian|curry|curries)\b/i,
+  },
+  {
+    id: "bbq",
+    regex: /\b(?:bbq|barbecue|burgers?|sliders?|smoke\s*&\s*grill)\b/i,
+  },
+  { id: "pizza", regex: /\b(?:pizzas?|pizzerias?)\b/i },
+  {
+    id: "mexican",
+    regex: /\b(?:mexican|tacos?|burritos?|quesadillas?|fajitas?)\b/i,
+  },
+  {
+    id: "grazing",
+    regex:
+      /\b(?:grazing|mezze|pastr(?:y|ies)|morning\s*tea|afternoon\s*tea|cheese\s*platter|canap[eé]s?)\b/i,
   },
 ];
 
@@ -588,6 +621,11 @@ function mergeDietaryFromCounts(counts: Map<string, number>): DietaryTag[] {
 
 function formatResultLabels(extracted: Partial<EventConstraints>): string[] {
   const labels: string[] = [];
+  const foodLabel = formatFoodSelection(
+    extracted.foodTypes,
+    extracted.foodNotes,
+  );
+  if (foodLabel) labels.push(`Food: ${foodLabel}`);
   if (extracted.guestCount) labels.push(`${extracted.guestCount} guests`);
   if (extracted.budget) {
     labels.push(`$${extracted.budget.toLocaleString()} budget`);
@@ -730,6 +768,23 @@ function extractFromText(text: string): {
     extracted.dietary = mergeDietaryFromCounts(dietCounts);
   }
 
+  const matchedFoods = FOOD_PATTERNS.filter((p) => p.regex.test(text)).map(
+    (p) => p.id,
+  );
+  if (matchedFoods.length > 0) {
+    extracted.foodTypes = Array.from(new Set(matchedFoods));
+  }
+
+  const foodLineMatch = text.match(
+    /(?:food(?:\s*(?:type|option|preference|style))?|cuisine|menu|catering)\s*[:=-]\s*([^\n|;]{3,120})/i,
+  );
+  if (foodLineMatch) {
+    const rawFood = foodLineMatch[1].trim().replace(/[.,;]+$/, "");
+    if (rawFood) {
+      extracted.foodNotes = rawFood;
+    }
+  }
+
   const lower = text.toLowerCase();
   if (
     /\b(?:university|student|students|teen|teens|campus|club|society|hackathon)\b/.test(
@@ -861,6 +916,12 @@ function mergeExtractions(
   for (const part of parts) {
     if (part.summary) summaries.push(part.summary);
     const e = part.extracted;
+    if (e.foodTypes && e.foodTypes.length > 0) {
+      merged.foodTypes = Array.from(
+        new Set([...(merged.foodTypes ?? []), ...e.foodTypes]),
+      );
+    }
+    if (e.foodNotes && !merged.foodNotes) merged.foodNotes = e.foodNotes;
     if (e.guestCount && !merged.guestCount) merged.guestCount = e.guestCount;
     if (e.budget && !merged.budget) merged.budget = e.budget;
     if (e.location && !merged.location) merged.location = e.location;
@@ -899,7 +960,7 @@ export function parseEventText(text: string): ParsedFileResult {
     summary: res.summary,
     note:
       extractedLabels.length === 0
-        ? "No structured event constraints matched in the text — try lines like 'Guests: 75', 'Budget: $1200', 'Venue: ...'."
+        ? "No structured event constraints matched in the text. Try lines like 'Food: sandwiches', 'Guests: 75', 'Budget: $1200', 'Venue: ...'."
         : undefined,
   };
 }
@@ -924,7 +985,7 @@ export function parseEventFile(
       summary: res.summary,
       note:
         extractedLabels.length === 0
-          ? "No structured fields recognized in spreadsheet — filename attached for AI context."
+          ? "No structured fields recognized in spreadsheet. Filename attached for context."
           : undefined,
     };
   }
@@ -943,7 +1004,7 @@ export function parseEventFile(
       summary: merged.summary,
       note:
         sheets.length === 0
-          ? "Could not read cells from .xlsx — attached filename for AI context."
+          ? "Could not read cells from .xlsx. Filename attached for context."
           : extractedLabels.length === 0
             ? "Spreadsheet read, no matching constraint fields found."
             : undefined,
@@ -961,9 +1022,9 @@ export function parseEventFile(
       missingRequired: computeMissingRequired(res.extracted),
       summary: res.summary,
       note: !text
-        ? "Could not read text from .docx — attached filename for AI context."
+        ? "Could not read text from .docx. Filename attached for context."
         : extractedLabels.length === 0
-          ? "Document read, no explicit guest/budget fields found."
+          ? "Document read, no explicit guest or budget fields found."
           : undefined,
     };
   }
@@ -979,9 +1040,9 @@ export function parseEventFile(
       missingRequired: computeMissingRequired(res.extracted),
       summary: res.summary,
       note: !text
-        ? "Could not read text from .odt — attached filename for AI context."
+        ? "Could not read text from .odt. Filename attached for context."
         : extractedLabels.length === 0
-          ? "Document read, no explicit guest/budget fields found."
+          ? "Document read, no explicit guest or budget fields found."
           : undefined,
     };
   }
@@ -1024,7 +1085,7 @@ export function parseEventFile(
       summary: res.summary,
       note:
         extractedLabels.length === 0
-          ? "PDF attached. Scanned image-only PDFs cannot be auto-parsed — please verify constraints manually or paste the text."
+          ? "PDF attached. Scanned image-only PDFs cannot be auto-parsed. Verify details manually or paste the text."
           : undefined,
     };
   }

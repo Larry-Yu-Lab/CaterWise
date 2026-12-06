@@ -29,6 +29,11 @@ import {
   PROCEED_AGENT_PROMPT,
 } from "@/lib/ai-agent";
 import type { ParsedFileResult } from "@/lib/engine/file-parser";
+import {
+  FOOD_OPTIONS,
+  type FoodOptionId,
+  formatFoodSelection,
+} from "@/lib/engine/vendors";
 import { cn } from "@/lib/utils";
 
 function formatDisplayDate(isoDate: string) {
@@ -104,6 +109,8 @@ export default function EventParametersPage() {
     return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   }, [now]);
 
+  const foodValid =
+    draft.foodTypes.length > 0 || draft.foodNotes.trim().length > 0;
   const guestValid = draft.guestCount >= 1;
   const isSmallGroup = draft.guestCount >= 1 && draft.guestCount < 10;
   const budgetValid = draft.budget > 0;
@@ -137,11 +144,17 @@ export default function EventParametersPage() {
     (!dietaryOverGuestCap && !dietarySumOverGuests && !dietaryMissingCount);
 
   const formValid =
-    guestValid && budgetValid && locationValid && datetimeValid && dietaryValid;
+    foodValid &&
+    guestValid &&
+    budgetValid &&
+    locationValid &&
+    datetimeValid &&
+    dietaryValid;
   const canProceed = formValid && !agentLoading;
 
   const missingFields = useMemo(() => {
     const missing: string[] = [];
+    if (!foodValid) missing.push("food option");
     if (!guestValid) missing.push("guest count");
     if (!budgetValid) missing.push("budget");
     if (!locationValid) missing.push("venue");
@@ -150,6 +163,7 @@ export default function EventParametersPage() {
     if (!dietaryValid) missing.push("dietary counts");
     return missing;
   }, [
+    foodValid,
     guestValid,
     budgetValid,
     locationValid,
@@ -168,6 +182,9 @@ export default function EventParametersPage() {
         .map((d) => `${d.name}:${d.count}`)
         .join("|");
     return (
+      draft.foodTypes.join(",") !==
+        (aiAgentPayload.foodTypes ?? []).join(",") ||
+      draft.foodNotes.trim() !== (aiAgentPayload.foodNotes ?? "").trim() ||
       draft.guestCount !== aiAgentPayload.guestCount ||
       draft.budget !== aiAgentPayload.budget ||
       draft.location !== aiAgentPayload.location ||
@@ -315,8 +332,19 @@ export default function EventParametersPage() {
             }
           }
         }
+        const nextFoodTypes =
+          ext.foodTypes && ext.foodTypes.length > 0
+            ? Array.from(
+                new Set([
+                  ...prev.foodTypes.filter((f) => f !== "any"),
+                  ...ext.foodTypes,
+                ]),
+              )
+            : prev.foodTypes;
         const merged = {
           ...prev,
+          foodTypes: nextFoodTypes,
+          foodNotes: ext.foodNotes ?? prev.foodNotes,
           guestCount: nextGuestCount,
           budget: ext.budget ?? prev.budget,
           location: ext.location ?? prev.location,
@@ -328,6 +356,9 @@ export default function EventParametersPage() {
           dietary: nextDietary,
         };
         const missing: string[] = [];
+        if (merged.foodTypes.length === 0 && !merged.foodNotes.trim()) {
+          missing.push("food option");
+        }
         if (merged.guestCount < 1) missing.push("guest count (1+)");
         if (merged.budget <= 0) missing.push("budget");
         if (!merged.location.trim()) missing.push("venue address");
@@ -446,6 +477,22 @@ export default function EventParametersPage() {
     } finally {
       setParsingFiles(false);
     }
+  }
+
+  function toggleFoodType(id: FoodOptionId) {
+    setDraft((prev) => {
+      if (id === "any") {
+        return {
+          ...prev,
+          foodTypes: prev.foodTypes.includes("any") ? [] : ["any"],
+        };
+      }
+      const withoutAny = prev.foodTypes.filter((f) => f !== "any");
+      const next = withoutAny.includes(id)
+        ? withoutAny.filter((f) => f !== id)
+        : [...withoutAny, id];
+      return { ...prev, foodTypes: next };
+    });
   }
 
   function toggleDietary(id: string) {
@@ -742,6 +789,67 @@ export default function EventParametersPage() {
                   onSubmit={(e) => e.preventDefault()}
                   noValidate
                 >
+                  {/* Food options */}
+                  <div className="border-border-subtle flex flex-col gap-2.5 border-b pb-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-label text-label-md text-slate-ink">
+                        What kind of food are you looking for?
+                      </span>
+                      <span className="font-body text-body-sm text-slate-muted">
+                        Pick one or more, or describe below
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {FOOD_OPTIONS.map((option) => {
+                        const selected = draft.foodTypes.includes(option.id);
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => toggleFoodType(option.id)}
+                            className={cn(
+                              "font-label text-label-sm focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                              selected
+                                ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
+                                : "bg-card-bg border-border-subtle text-slate-ink hover:bg-light-surface-container-low",
+                            )}
+                          >
+                            {selected && (
+                              <CheckCircle2
+                                className="text-forest-emerald h-3.5 w-3.5"
+                                aria-hidden
+                              />
+                            )}
+                            <span>{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <input
+                      type="text"
+                      value={draft.foodNotes}
+                      aria-label="Specific dishes or food preferences"
+                      onChange={(e) =>
+                        updateDraft({ foodNotes: e.target.value })
+                      }
+                      placeholder="Specific dishes or style (optional, e.g. sushi platters, banh mi, morning tea)"
+                      className="border-border-subtle bg-card-bg font-body text-body-sm text-slate-ink placeholder:text-slate-muted focus:border-forest-emerald focus:ring-forest-emerald rounded border px-3 py-2 focus:ring-1 focus:outline-none"
+                    />
+
+                    {!foodValid && (
+                      <span
+                        role="alert"
+                        className="font-body text-body-sm text-error"
+                      >
+                        Select at least one food option or enter what food you
+                        want.
+                      </span>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
                     {/* Guest count */}
                     <div className="flex flex-col gap-1.5">
@@ -1324,6 +1432,16 @@ export default function EventParametersPage() {
                     </dd>
                     <dd className="font-body text-body-sm text-slate-muted">
                       {ageLabel}, {durationLabel}
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 py-3">
+                    <dt className="font-body text-body-sm text-slate-muted">
+                      Food
+                    </dt>
+                    <dd className="font-label text-label-sm text-slate-ink text-right">
+                      {formatFoodSelection(draft.foodTypes, draft.foodNotes) ||
+                        "Not selected"}
                     </dd>
                   </div>
 

@@ -1,7 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 
 import type { EventConstraints } from "@/context/PlanningContext";
-import { calculatePizzaRequirements } from "@/lib/engine/planner";
+import { runPlanningEngine } from "@/lib/engine/planner";
+import { formatFoodSelection } from "@/lib/engine/vendors";
 
 type AiSettingsBody = {
   deployment?: string;
@@ -24,7 +25,7 @@ type Ok = { ok: true; reply: string; model: string; provider: string };
 type Fail = { ok: false; error: string };
 
 const DEFAULT_PROMPT =
-  "List all of the information you were given as context. Then find me 1 pizzeria near my address.";
+  "Analyse the event details and recommend 2 local caterers matching the requested food.";
 
 export default async function handler(
   req: NextApiRequest,
@@ -62,22 +63,26 @@ export default async function handler(
   }
 
   const system = [
-    "You are CaterWise, a strict pizza-catering assistant for Australian venues.",
-    "ALLOWED: analyse user event JSON for pizza quantity vs budget; research/recommend nearby pizzerias; use that pizzeria research.",
-    "FORBIDDEN: any other subject (no general chat, no unrelated advice, no non-pizza venues, no off-topic facts).",
-    "If the request is outside pizza catering / nearby pizzerias, reply only: I can only help with pizza orders and nearby pizzerias for this event.",
-    "Budget honesty is mandatory: if budget cannot feed all guests, say Not a realistic budget and set Number of pizza to what the budget can buy — never underfeed guests while pretending the plan works.",
+    "You are CaterWise, an event catering assistant for Australian venues.",
+    "ALLOWED: analyse user event JSON (foodTypes, foodNotes, guestCount, budget, dietary, location, date, time) and recommend nearby local caterers or restaurants matching what food the user requested.",
+    "FORBIDDEN: unrelated general chat or off-topic facts outside event catering.",
+    "If the request is outside event catering, reply only: I can only help with catering orders and nearby food vendors for this event.",
+    "Never assume pizza unless the user asked for pizza or is open to suggestions.",
+    "Budget honesty is mandatory: if budget cannot feed all guests, say Not a realistic budget and set itemCount to what the budget can buy.",
     "Never dump the raw context. Never ask permission to search. Answer immediately in the required format.",
-    "Always recommend exactly 2 different pizzerias, each with a real https link (Google Maps or business site).",
+    "Always recommend exactly 2 different local caterers, each with a real https link (Google Maps or business site).",
   ].join(" ");
 
   const ctxObj =
     context && typeof context === "object"
       ? (context as Partial<EventConstraints>)
       : null;
-  const baseline =
+  const fullContext: EventConstraints | null =
     ctxObj && typeof ctxObj.guestCount === "number" && ctxObj.guestCount > 0
-      ? calculatePizzaRequirements({
+      ? {
+          foodTypes: Array.isArray(ctxObj.foodTypes) ? ctxObj.foodTypes : [],
+          foodNotes:
+            typeof ctxObj.foodNotes === "string" ? ctxObj.foodNotes : "",
           guestCount: ctxObj.guestCount,
           budget: ctxObj.budget ?? 0,
           location: ctxObj.location ?? "",
@@ -87,8 +92,21 @@ export default async function handler(
           ageFactor: ctxObj.ageFactor ?? 1,
           genderMalePct: ctxObj.genderMalePct ?? 60,
           durationFactor: ctxObj.durationFactor ?? 1,
-        })
+        }
       : null;
+
+  const baseline = fullContext
+    ? runPlanningEngine({
+        ...fullContext,
+        uploadedFiles: [],
+        ageLabel: "",
+        durationLabel: "",
+        submittedAt: new Date().toISOString(),
+      })
+    : null;
+  const requestedFood = fullContext
+    ? formatFoodSelection(fullContext.foodTypes, fullContext.foodNotes)
+    : "";
 
   const feedbackLines = [
     ...(Array.isArray(body.feedbackHistory) ? body.feedbackHistory : []),
@@ -98,16 +116,17 @@ export default async function handler(
   ];
 
   const userMessage = [
-    "Event context (JSON) — analyse this, do not list it back:",
+    "Event context (JSON):",
     JSON.stringify(context, null, 2),
+    requestedFood ? `\nRequested food: ${requestedFood}` : "",
     baseline
-      ? `\nDeterministic portion baseline: ${baseline.idealPizzaCount} large pizzas (${baseline.idealTotalSlices} slices at ${baseline.slicesPerPerson} slices/guest).`
+      ? `\nLocal baseline estimate: ${baseline.idealItemCount ?? baseline.idealPizzaCount ?? 0} ${baseline.itemUnit ?? "items"} (${baseline.budgetNote ?? ""})`
       : "",
     body.previousReply
       ? `\nPrevious recommendation to update:\n${body.previousReply.slice(0, 1400)}`
       : "",
     feedbackLines.length > 0
-      ? `\nHuman feedback to apply (update the plan in real time accordingly):\n${feedbackLines.map((f, i) => `${i + 1}. ${f}`).join("\n")}`
+      ? `\nHuman feedback to apply:\n${feedbackLines.map((f, i) => `${i + 1}. ${f}`).join("\n")}`
       : "",
     "",
     "User request:",

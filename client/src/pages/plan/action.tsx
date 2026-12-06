@@ -87,9 +87,14 @@ export default function VendorActionPlanPage() {
     return buildOrderBreakdown(
       selected,
       constraints,
-      aiAgentReply?.pizzaCount ?? null,
+      aiAgentReply?.itemCount ?? aiAgentReply?.pizzaCount ?? null,
     );
-  }, [selected, constraints, aiAgentReply?.pizzaCount]);
+  }, [
+    selected,
+    constraints,
+    aiAgentReply?.itemCount,
+    aiAgentReply?.pizzaCount,
+  ]);
 
   const orderScript = useMemo(() => {
     if (!selected || !breakdown) return "";
@@ -395,8 +400,11 @@ export default function VendorActionPlanPage() {
                     Order items
                   </h2>
                   <span className="font-label text-label-sm text-slate-muted tabular-nums">
-                    {breakdown.totalPizzas} pizzas ({breakdown.totalSlices}{" "}
-                    slices)
+                    {breakdown.totalItems} {breakdown.unitLabel}
+                    {breakdown.unitLabel === "pizzas" &&
+                    breakdown.totalSlices > 0
+                      ? ` (${breakdown.totalSlices} slices)`
+                      : ""}
                   </span>
                 </div>
 

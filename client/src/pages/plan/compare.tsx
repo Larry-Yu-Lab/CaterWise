@@ -30,6 +30,7 @@ import {
   PROCEED_AGENT_PROMPT,
 } from "@/lib/ai-agent";
 import { checkAllergyWarning } from "@/lib/engine/planner";
+import { formatFoodSelection } from "@/lib/engine/vendors";
 import { cn } from "@/lib/utils";
 
 type SortKey = "match" | "cost" | "eta";
@@ -39,7 +40,8 @@ function compareHighlights(
   budget: number,
   guestCount: number,
   dietarySummary: string,
-  pizzaCount: number | null,
+  itemCount: number | null,
+  unitLabel: string,
 ): { icon: "check" | "warning"; text: string }[] {
   const items: { icon: "check" | "warning"; text: string }[] = [];
 
@@ -68,10 +70,10 @@ function compareHighlights(
     }
   }
 
-  if (pizzaCount != null && guestCount > 0) {
+  if (itemCount != null && guestCount > 0) {
     items.push({
       icon: "check",
-      text: `${pizzaCount} pizzas for ${guestCount} guests`,
+      text: `${itemCount} ${pizzeria.unitLabel ?? unitLabel} for ${guestCount} guests`,
     });
   }
 
@@ -141,7 +143,12 @@ export default function VendorComparePage() {
   const constraints = submittedConstraints ?? draft;
   const pizzerias = aiAgentReply?.pizzerias ?? [];
   const otherVendors = aiAgentReply?.otherVendors ?? [];
-  const pizzaCount = aiAgentReply?.pizzaCount ?? null;
+  const itemCount = aiAgentReply?.itemCount ?? aiAgentReply?.pizzaCount ?? null;
+  const itemUnit = aiAgentReply?.itemUnit ?? pizzerias[0]?.unitLabel ?? "items";
+  const foodLabel = formatFoodSelection(
+    constraints.foodTypes,
+    constraints.foodNotes,
+  );
 
   const ranked = useMemo(() => {
     const sorted = sortVendors(pizzerias, sortBy, constraints.budget);
@@ -252,9 +259,9 @@ export default function VendorComparePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {pizzaCount != null && (
+              {itemCount != null && (
                 <span className="font-label text-label-sm text-on-primary-soft bg-primary-soft rounded px-2.5 py-1 tabular-nums">
-                  {pizzaCount} pizzas
+                  {itemCount} {itemUnit}
                 </span>
               )}
               {aiAgentReply?.budgetRealistic === false && (
@@ -348,7 +355,8 @@ export default function VendorComparePage() {
                     constraints.budget,
                     constraints.guestCount,
                     dietarySummary,
-                    pizzaCount,
+                    itemCount,
+                    itemUnit,
                   );
                   const budgetDiff =
                     p.estimatedCostAud != null && constraints.budget > 0
@@ -386,6 +394,7 @@ export default function VendorComparePage() {
                               {p.name}
                             </h2>
                             <p className="font-body text-body-sm text-slate-muted">
+                              {p.cuisine ? `${p.cuisine} · ` : ""}
                               {p.address || "Address unavailable"}
                             </p>
                           </div>
@@ -635,6 +644,16 @@ export default function VendorComparePage() {
                 </header>
 
                 <ul className="divide-border-subtle flex flex-col divide-y">
+                  {foodLabel && (
+                    <li className="flex items-center justify-between gap-2 py-2.5">
+                      <span className="font-body text-body-sm text-slate-muted">
+                        Food
+                      </span>
+                      <span className="font-label text-label-sm text-slate-ink text-right">
+                        {foodLabel}
+                      </span>
+                    </li>
+                  )}
                   <li className="flex items-center justify-between gap-2 py-2.5">
                     <span className="font-body text-body-sm text-slate-muted">
                       Guests
@@ -663,10 +682,10 @@ export default function VendorComparePage() {
                   </li>
                   <li className="flex items-center justify-between gap-2 py-2.5">
                     <span className="font-body text-body-sm text-slate-muted">
-                      Pizzas
+                      Quantity
                     </span>
                     <span className="font-label text-label-sm text-slate-ink tabular-nums">
-                      {pizzaCount ?? "n/a"}
+                      {itemCount != null ? `${itemCount} ${itemUnit}` : "n/a"}
                     </span>
                   </li>
                   {activeDietary.map((d) => (

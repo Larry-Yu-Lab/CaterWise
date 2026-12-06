@@ -97,11 +97,15 @@ export function AiSummaryPanel({
   }, [fullScreen]);
 
   const topVendor = reply.pizzerias[0] ?? null;
+  const itemCount = reply.itemCount ?? reply.pizzaCount;
+  const idealItemCount = reply.idealItemCount ?? reply.idealPizzaCount;
+  const rawUnit = reply.itemUnit ?? topVendor?.unitLabel ?? "items";
+  const unitHeading = rawUnit.charAt(0).toUpperCase() + rawUnit.slice(1);
 
   const breakdown = useMemo(() => {
     if (!topVendor) return null;
-    return buildOrderBreakdown(topVendor, constraints, reply.pizzaCount);
-  }, [topVendor, constraints, reply.pizzaCount]);
+    return buildOrderBreakdown(topVendor, constraints, itemCount);
+  }, [topVendor, constraints, itemCount]);
 
   async function handleFeedback(text: string) {
     const trimmed = text.trim();
@@ -148,10 +152,10 @@ export function AiSummaryPanel({
         <div className="border-border-subtle bg-card-bg divide-border-subtle grid grid-cols-3 divide-x rounded border">
           <div className="flex flex-col px-3 py-2">
             <span className="font-label text-label-sm text-slate-muted">
-              Pizzas
+              {unitHeading}
             </span>
             <span className="font-headline text-headline-md text-slate-ink tabular-nums">
-              {reply.pizzaCount ?? "n/a"}
+              {itemCount ?? "n/a"}
             </span>
           </div>
           <div className="flex flex-col px-3 py-2">
@@ -159,7 +163,7 @@ export function AiSummaryPanel({
               Recommended
             </span>
             <span className="font-headline text-headline-md text-slate-ink tabular-nums">
-              {reply.idealPizzaCount ?? "n/a"}
+              {idealItemCount ?? "n/a"}
             </span>
           </div>
           <div className="flex flex-col px-3 py-2">
@@ -204,7 +208,7 @@ export function AiSummaryPanel({
             Order items ({topVendor.name})
           </span>
           <span className="font-label text-label-sm text-slate-muted tabular-nums">
-            {breakdown.totalPizzas} pizzas
+            {breakdown.totalItems} {breakdown.unitLabel}
           </span>
         </div>
 
@@ -299,6 +303,11 @@ export function AiSummaryPanel({
                     <span className="font-title text-title-md text-slate-ink">
                       {p.name}
                     </span>
+                    {p.cuisine && (
+                      <span className="font-label text-label-sm text-slate-muted">
+                        · {p.cuisine}
+                      </span>
+                    )}
                   </div>
                   {p.address && (
                     <span className="font-body text-body-sm text-slate-muted">
@@ -403,7 +412,7 @@ export function AiSummaryPanel({
                 void handleFeedback(feedbackText);
               }
             }}
-            placeholder="e.g. add 4 vegan guests, skip Northbridge, cheaper"
+            placeholder="e.g. add 4 vegan guests, skip Swan River, cheaper"
             className="border-border-subtle bg-card-bg font-body text-body-sm text-slate-ink placeholder:text-slate-muted focus:border-forest-emerald focus:ring-forest-emerald flex-1 rounded border px-3 py-2 focus:ring-1 focus:outline-none disabled:opacity-60"
           />
           <button
