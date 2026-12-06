@@ -1,5 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 
+import type { EventConstraints } from "@/context/PlanningContext";
+import { calculatePizzaRequirements } from "@/lib/engine/planner";
+
 type AiSettingsBody = {
   deployment?: string;
   provider?: string;
@@ -65,13 +68,37 @@ export default async function handler(
     "Always recommend exactly 2 different pizzerias, each with a real https link (Google Maps or business site).",
   ].join(" ");
 
+  const ctxObj =
+    context && typeof context === "object"
+      ? (context as Partial<EventConstraints>)
+      : null;
+  const baseline =
+    ctxObj && typeof ctxObj.guestCount === "number" && ctxObj.guestCount > 0
+      ? calculatePizzaRequirements({
+          guestCount: ctxObj.guestCount,
+          budget: ctxObj.budget ?? 0,
+          location: ctxObj.location ?? "",
+          eventDate: ctxObj.eventDate ?? "",
+          eventTime: ctxObj.eventTime ?? "",
+          dietary: Array.isArray(ctxObj.dietary) ? ctxObj.dietary : [],
+          ageFactor: ctxObj.ageFactor ?? 1,
+          genderMalePct: ctxObj.genderMalePct ?? 60,
+          durationFactor: ctxObj.durationFactor ?? 1,
+        })
+      : null;
+
   const userMessage = [
     "Event context (JSON) — analyse this, do not list it back:",
     JSON.stringify(context, null, 2),
+    baseline
+      ? `\nDeterministic portion baseline: ${baseline.idealPizzaCount} large pizzas (${baseline.idealTotalSlices} slices at ${baseline.slicesPerPerson} slices/guest).`
+      : "",
     "",
     "User request:",
     prompt,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   try {
     const reply = await callProvider({

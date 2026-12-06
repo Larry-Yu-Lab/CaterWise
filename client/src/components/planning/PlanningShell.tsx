@@ -112,10 +112,13 @@ export function PlanningShell({ step, children }: PlanningShellProps) {
             ) : (
               <Link
                 href="/settings/ai"
-                className="bg-error-soft text-on-error-soft font-label text-label-md focus-visible:ring-error inline-flex items-center gap-2 rounded-full border border-red-200 px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="bg-primary-soft border-forest-emerald text-on-primary-soft font-label text-label-md hover:bg-card-bg focus-visible:ring-forest-emerald inline-flex items-center gap-2 rounded-full border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
               >
-                <span className="bg-error h-2 w-2 rounded-full" aria-hidden />
-                Setup AI
+                <span
+                  className="bg-forest-emerald h-2 w-2 rounded-full"
+                  aria-hidden
+                />
+                Built-in Engine · Setup AI
               </Link>
             )}
           </div>

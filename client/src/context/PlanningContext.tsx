@@ -32,11 +32,13 @@ export type PlanningDraft = EventConstraints & {
   selectedVendorId: string | null;
   selectedVendorLabel: string | null;
   uploadedFiles: string[];
+  uploadedFileSummary?: string;
 };
 
 /** Full payload prepared for the AI agent after Proceed. */
 export type AiAgentPayload = EventConstraints & {
   uploadedFiles: string[];
+  uploadedFileSummary?: string;
   ageLabel: string;
   durationLabel: string;
   submittedAt: string;
@@ -47,6 +49,16 @@ const SUBMITTED_KEY = "caterwise-submitted-constraints-v1";
 const AI_PAYLOAD_KEY = "caterwise-ai-agent-payload-v1";
 const AI_REPLY_KEY = "caterwise-ai-agent-reply-v1";
 
+export type OrderBreakdownLine = {
+  label: string;
+  quantity: number;
+  unitPriceAud: number | null;
+  totalAud: number;
+  slices?: number;
+  dietaryType?: string;
+  muted?: boolean;
+};
+
 export type AiPizzeriaOption = {
   id: string;
   name: string;
@@ -55,6 +67,14 @@ export type AiPizzeriaOption = {
   link: string;
   estimatedCostAud: number | null;
   etaMinutes: number | null;
+  phone?: string;
+  cutoffNote?: string;
+  distanceKm?: number | null;
+  rating?: number | null;
+  deliveryFeeAud?: number | null;
+  orderLines?: OrderBreakdownLine[];
+  warnings?: string[];
+  dataStatus?: "simulated" | "ai";
 };
 
 export type AiAgentReply = {
@@ -68,6 +88,9 @@ export type AiAgentReply = {
   budgetRealistic: boolean | null;
   budgetNote: string | null;
   pizzerias: AiPizzeriaOption[];
+  source?: "llm" | "engine";
+  otherVendors?: AiPizzeriaOption[];
+  allergyWarning?: string | null;
 };
 
 function freshDietary(): DietaryTag[] {
@@ -100,6 +123,7 @@ function createFreshDraft(): PlanningDraft {
     selectedVendorId: null,
     selectedVendorLabel: null,
     uploadedFiles: [],
+    uploadedFileSummary: "",
   };
 }
 
@@ -241,6 +265,17 @@ function loadAiReply(): AiAgentReply | null {
       budgetNote:
         typeof parsed.budgetNote === "string" ? parsed.budgetNote : null,
       pizzerias: Array.isArray(parsed.pizzerias) ? parsed.pizzerias : [],
+      source:
+        parsed.source === "engine" || parsed.source === "llm"
+          ? parsed.source
+          : undefined,
+      otherVendors: Array.isArray(parsed.otherVendors)
+        ? parsed.otherVendors
+        : [],
+      allergyWarning:
+        typeof parsed.allergyWarning === "string"
+          ? parsed.allergyWarning
+          : null,
     };
   } catch {
     return null;
@@ -324,6 +359,7 @@ export function PlanningProvider({ children }: { children: ReactNode }) {
     const payload: AiAgentPayload = {
       ...snapshot,
       uploadedFiles: [...draft.uploadedFiles],
+      uploadedFileSummary: draft.uploadedFileSummary ?? "",
       ageLabel:
         AGE_OPTIONS.find((o) => o.value === draft.ageFactor)?.label ??
         AGE_OPTIONS[0].label,

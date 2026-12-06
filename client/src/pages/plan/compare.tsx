@@ -10,7 +10,7 @@ import {
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { AiReplyText } from "@/components/planning/AiReplyText";
 import { PlanningShell } from "@/components/planning/PlanningShell";
@@ -18,7 +18,10 @@ import type { AiPizzeriaOption } from "@/context/PlanningContext";
 import { usePlanning } from "@/context/PlanningContext";
 import { formatCurrency } from "@/data/mock-plan";
 import { displayAiReply } from "@/lib/ai-agent";
+import { checkAllergyWarning } from "@/lib/engine/planner";
 import { cn } from "@/lib/utils";
+
+type SortKey = "match" | "cost" | "eta";
 
 function compareHighlights(
   pizzeria: AiPizzeriaOption,
@@ -28,6 +31,12 @@ function compareHighlights(
   pizzaCount: number | null,
 ): { icon: "check" | "warning"; text: string }[] {
   const items: { icon: "check" | "warning"; text: string }[] = [];
+
+  if (pizzeria.warnings && pizzeria.warnings.length > 0) {
+    for (const warning of pizzeria.warnings) {
+      items.push({ icon: "warning", text: warning });
+    }
+  }
 
   if (pizzeria.why) {
     items.push({ icon: "check", text: pizzeria.why });
@@ -58,7 +67,7 @@ function compareHighlights(
   if (dietarySummary) {
     items.push({
       icon: "check",
-      text: `Consider dietary tags from your form: ${dietarySummary}`,
+      text: `Dietary allocations: ${dietarySummary}`,
     });
   }
 
@@ -72,6 +81,42 @@ function compareHighlights(
   return items.slice(0, 4);
 }
 
+function scoreVendor(p: AiPizzeriaOption, budget: number): number {
+  let score = 0;
+  if (p.estimatedCostAud != null && budget > 0) {
+    const under = budget - p.estimatedCostAud;
+    score +=
+      under >= 0 ? 40 + Math.min(under / Math.max(budget, 1), 1) * 20 : -20;
+  }
+  if (p.etaMinutes != null) {
+    score += Math.max(0, 30 - p.etaMinutes / 2);
+  }
+  if (p.warnings && p.warnings.length > 0) {
+    score -= 15 * p.warnings.length;
+  }
+  if (p.link) score += 5;
+  if (p.why) score += 5;
+  return score;
+}
+
+function sortVendors(
+  items: AiPizzeriaOption[],
+  sortBy: SortKey,
+  budget: number,
+): AiPizzeriaOption[] {
+  return [...items].sort((a, b) => {
+    if (sortBy === "cost") {
+      return (
+        (a.estimatedCostAud ?? Infinity) - (b.estimatedCostAud ?? Infinity)
+      );
+    }
+    if (sortBy === "eta") {
+      return (a.etaMinutes ?? Infinity) - (b.etaMinutes ?? Infinity);
+    }
+    return scoreVendor(b, budget) - scoreVendor(a, budget);
+  });
+}
+
 export default function VendorComparePage() {
   const router = useRouter();
   const {
@@ -82,48 +127,39 @@ export default function VendorComparePage() {
     dietarySummary,
     aiAgentReply,
   } = usePlanning();
-  const constraints = submittedConstraints ?? draft;
+  const [sortBy, setSortBy] = useState<SortKey>("match");
 
+  const constraints = submittedConstraints ?? draft;
   const pizzerias = aiAgentReply?.pizzerias ?? [];
+  const otherVendors = aiAgentReply?.otherVendors ?? [];
   const pizzaCount = aiAgentReply?.pizzaCount ?? null;
 
   const ranked = useMemo(() => {
-    const budget = constraints.budget;
-    return [...pizzerias]
-      .map((p, index) => {
-        let score = 0;
-        if (p.estimatedCostAud != null && budget > 0) {
-          const under = budget - p.estimatedCostAud;
-          score +=
-            under >= 0
-              ? 40 + Math.min(under / Math.max(budget, 1), 1) * 20
-              : -20;
-        }
-        if (p.etaMinutes != null) {
-          score += Math.max(0, 30 - p.etaMinutes / 2);
-        }
-        if (p.link) score += 5;
-        if (p.why) score += 5;
-        return {
-          pizzeria: p,
-          score,
-          option: (index === 0 ? "A" : "B") as "A" | "B",
-        };
-      })
-      .sort((a, b) => b.score - a.score)
-      .map((row, index) => ({
-        ...row,
-        option: (index === 0 ? "A" : "B") as "A" | "B",
-        badge:
-          index === 0 ? "Best match to your form" : "Alternative trade-off",
-        badgeTone: (index === 0 ? "primary" : "warning") as
-          "primary" | "warning",
-      }));
-  }, [pizzerias, constraints.budget]);
+    const sorted = sortVendors(pizzerias, sortBy, constraints.budget);
+    return sorted.map((p, index) => ({
+      pizzeria: p,
+      option: (index === 0 ? "A" : "B") as "A" | "B",
+      badge: index === 0 ? "AI Top Pick — Best Match" : "Alternative Trade-off",
+      badgeTone: (index === 0 ? "primary" : "warning") as "primary" | "warning",
+    }));
+  }, [pizzerias, sortBy, constraints.budget]);
+
+  const sortedOthers = useMemo(
+    () => sortVendors(otherVendors, sortBy, constraints.budget),
+    [otherVendors, sortBy, constraints.budget],
+  );
+
+  const activeDietary = useMemo(
+    () => constraints.dietary.filter((d) => d.active && d.count > 0),
+    [constraints.dietary],
+  );
+
+  const allergyNotice =
+    aiAgentReply?.allergyWarning ?? checkAllergyWarning(constraints);
 
   function selectVendor(id: string, label: string) {
     updateDraft({ selectedVendorId: id, selectedVendorLabel: label });
-    router.push("/plan/action");
+    void router.push("/plan/action");
   }
 
   return (
@@ -134,7 +170,7 @@ export default function VendorComparePage() {
       <PlanningShell step={2}>
         <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-8 sm:px-8">
           <section
-            aria-label="Locked event constraints"
+            aria-label="Locked event constraints and sorting"
             className="border-border-subtle bg-card-bg flex flex-wrap items-center justify-between gap-4 rounded-md border px-5 py-3.5"
           >
             <div className="flex flex-wrap items-center gap-3">
@@ -149,6 +185,7 @@ export default function VendorComparePage() {
                 Edit
               </Link>
             </div>
+
             <div className="flex flex-wrap items-center gap-2">
               {pizzaCount != null && (
                 <span className="font-label text-label-md text-on-primary-soft bg-primary-soft rounded-full px-3 py-1.5 tabular-nums">
@@ -160,6 +197,37 @@ export default function VendorComparePage() {
                   Budget not realistic
                 </span>
               )}
+              <div
+                role="group"
+                aria-label="Sort local vendors"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {(
+                  [
+                    { key: "match", label: "Best Overall Match" },
+                    { key: "cost", label: "Lowest Cost" },
+                    { key: "eta", label: "Fastest Delivery" },
+                  ] as const
+                ).map((pill) => {
+                  const active = sortBy === pill.key;
+                  return (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSortBy(pill.key)}
+                      className={cn(
+                        "font-label text-label-sm inline-flex items-center rounded-full border px-3 py-1.5 transition-colors",
+                        active
+                          ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
+                          : "bg-card-bg border-border-subtle text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low",
+                      )}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </section>
 
@@ -185,18 +253,19 @@ export default function VendorComparePage() {
                 id="fork-heading"
                 className="font-headline text-headline-lg text-slate-ink"
               >
-                Compare 2 nearby pizzerias
+                AI Fork in the Road
               </h1>
               <span className="font-body text-body-sm text-slate-muted">
-                Ranked from your form for {constraints.location || "your venue"}
+                Top trade-off paths for {constraints.location || "your venue"}
               </span>
             </div>
 
             {ranked.length < 2 ? (
               <div className="border-border-subtle bg-card-bg flex flex-col gap-3 rounded-md border p-6">
                 <p className="font-body text-body-md text-slate-muted">
-                  Need 2 AI pizzeria options from Proceed before comparing. Go
-                  back, press Proceed, then Continue to vendors.
+                  No vendor recommendations generated yet. Go back to Event
+                  Constraints and press Proceed to calculate portions and rank
+                  nearby vendors.
                 </p>
                 <Link
                   href="/plan"
@@ -217,6 +286,11 @@ export default function VendorComparePage() {
                     dietarySummary,
                     pizzaCount,
                   );
+                  const budgetDiff =
+                    p.estimatedCostAud != null && constraints.budget > 0
+                      ? constraints.budget - p.estimatedCostAud
+                      : null;
+
                   return (
                     <article
                       key={p.id}
@@ -226,7 +300,7 @@ export default function VendorComparePage() {
                       )}
                     >
                       <div className="flex flex-col gap-4">
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span
                             className={cn(
                               "font-label text-label-sm inline-flex items-center gap-1.5 rounded-full border px-3 py-1",
@@ -248,9 +322,16 @@ export default function VendorComparePage() {
                             )}
                             {row.badge}
                           </span>
-                          <span className="font-label text-label-sm text-slate-muted">
-                            Option {row.option}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            {p.dataStatus === "simulated" && (
+                              <span className="border-border-subtle bg-light-surface-container-low font-label text-label-sm text-slate-muted rounded-full border px-2 py-0.5">
+                                Perth dataset
+                              </span>
+                            )}
+                            <span className="font-label text-label-sm text-slate-muted">
+                              Option {row.option}
+                            </span>
+                          </div>
                         </div>
 
                         <div className="flex items-baseline justify-between gap-4">
@@ -268,12 +349,43 @@ export default function VendorComparePage() {
                                 ? formatCurrency(p.estimatedCostAud)
                                 : "—"}
                             </div>
-                            <div className="font-label text-label-sm text-slate-muted tabular-nums">
-                              {p.etaMinutes != null
-                                ? `${p.etaMinutes} min ETA`
-                                : "ETA n/a"}
-                            </div>
+                            {budgetDiff != null ? (
+                              <div
+                                className={cn(
+                                  "font-label text-label-sm tabular-nums",
+                                  budgetDiff >= 0
+                                    ? "text-on-primary-soft"
+                                    : "text-on-warning-soft",
+                                )}
+                              >
+                                {budgetDiff >= 0
+                                  ? `${formatCurrency(budgetDiff)} under budget`
+                                  : `${formatCurrency(Math.abs(budgetDiff))} over budget`}
+                              </div>
+                            ) : (
+                              <div className="font-label text-label-sm text-slate-muted tabular-nums">
+                                {p.etaMinutes != null
+                                  ? `${p.etaMinutes} min ETA`
+                                  : "ETA n/a"}
+                              </div>
+                            )}
                           </div>
+                        </div>
+
+                        <div className="bg-canvas-bg border-border-subtle flex flex-wrap items-center justify-between gap-2 rounded border px-3.5 py-2.5">
+                          <span className="font-body text-body-sm text-slate-ink tabular-nums">
+                            {p.distanceKm != null
+                              ? `${p.distanceKm} km · `
+                              : ""}
+                            {p.etaMinutes != null
+                              ? `${p.etaMinutes} min delivery ETA`
+                              : "Delivery ETA n/a"}
+                          </span>
+                          {p.rating != null && (
+                            <span className="font-label text-label-sm text-slate-muted tabular-nums">
+                              {p.rating.toFixed(1)} ★ rating
+                            </span>
+                          )}
                         </div>
 
                         <ul className="flex flex-col gap-2">
@@ -307,7 +419,7 @@ export default function VendorComparePage() {
                             rel="noopener noreferrer"
                             className="font-label text-label-md text-forest-emerald inline-flex items-center gap-1.5 underline underline-offset-2"
                           >
-                            Open pizzeria link
+                            Open pizzeria map / link
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                           </a>
                         )}
@@ -343,31 +455,136 @@ export default function VendorComparePage() {
           </section>
 
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]">
-            {aiAgentReply && (
-              <section
-                aria-label="AI agent reply"
-                className="border-border-subtle bg-card-bg flex flex-col gap-3 rounded-md border p-5"
-              >
-                <header className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Sparkles
-                      className="text-forest-emerald h-4 w-4"
-                      aria-hidden
-                    />
-                    <h2 className="font-title text-title-md text-slate-ink">
-                      AI research notes
+            <div className="flex flex-col gap-6">
+              {sortedOthers.length > 0 && (
+                <section
+                  aria-labelledby="other-vendors-heading"
+                  className="flex flex-col gap-3"
+                >
+                  <div className="flex items-baseline justify-between">
+                    <h2
+                      id="other-vendors-heading"
+                      className="font-headline text-headline-md text-slate-ink"
+                    >
+                      All Qualifying Local Vendors
                     </h2>
+                    <span className="font-body text-body-sm text-slate-muted tabular-nums">
+                      {sortedOthers.length} additional Perth vendor
+                      {sortedOthers.length === 1 ? "" : "s"}
+                    </span>
                   </div>
-                  <span className="font-label text-label-sm text-slate-muted">
-                    {aiAgentReply.provider} · {aiAgentReply.model}
-                  </span>
-                </header>
-                <AiReplyText
-                  text={displayAiReply(aiAgentReply.reply)}
-                  className="max-h-80 overflow-y-auto"
-                />
-              </section>
-            )}
+
+                  <div className="flex flex-col gap-3">
+                    {sortedOthers.map((v) => {
+                      const hasWarn = Boolean(
+                        v.warnings && v.warnings.length > 0,
+                      );
+                      return (
+                        <article
+                          key={v.id}
+                          className="border-border-subtle bg-card-bg flex flex-col gap-3 rounded-md border p-5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-4">
+                            <div className="flex flex-col gap-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="font-title text-title-md text-slate-ink">
+                                  {v.name}
+                                </h3>
+                                {v.rating != null && (
+                                  <span className="border-border-subtle bg-light-surface-container-low font-label text-label-sm text-slate-muted rounded-full border px-2.5 py-0.5 tabular-nums">
+                                    {v.rating.toFixed(1)} ★
+                                  </span>
+                                )}
+                                <span
+                                  className={cn(
+                                    "font-label text-label-sm rounded-full px-2.5 py-0.5",
+                                    hasWarn
+                                      ? "bg-warning-soft text-on-warning-soft"
+                                      : "bg-primary-soft text-on-primary-soft",
+                                  )}
+                                >
+                                  {hasWarn
+                                    ? "Dietary Check Needed"
+                                    : "Dietary Match"}
+                                </span>
+                              </div>
+                              <p className="font-body text-body-sm text-slate-muted">
+                                {v.address}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-4">
+                              <div className="text-right">
+                                <div className="font-title text-title-md text-slate-ink tabular-nums">
+                                  {v.estimatedCostAud != null
+                                    ? formatCurrency(v.estimatedCostAud)
+                                    : "—"}
+                                </div>
+                                <div className="font-body text-body-sm text-slate-muted tabular-nums">
+                                  {v.etaMinutes != null
+                                    ? `${v.etaMinutes} min • Delivery`
+                                    : "Delivery"}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => selectVendor(v.id, v.name)}
+                                className="bg-card-bg border-border-subtle text-slate-ink hover:bg-light-surface-container-low hover:border-border-strong font-label text-label-md focus-visible:ring-forest-emerald rounded border px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                              >
+                                Choose Vendor
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="border-border-subtle flex items-start gap-2 border-t pt-2">
+                            {hasWarn ? (
+                              <AlertTriangle
+                                className="text-warm-amber mt-0.5 h-4 w-4 shrink-0"
+                                aria-hidden
+                              />
+                            ) : (
+                              <CheckCircle2
+                                className="text-forest-emerald mt-0.5 h-4 w-4 shrink-0"
+                                aria-hidden
+                              />
+                            )}
+                            <p className="font-body text-body-sm text-slate-muted">
+                              {hasWarn ? v.warnings?.[0] : v.why}
+                            </p>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {aiAgentReply && (
+                <section
+                  aria-label="AI agent reply"
+                  className="border-border-subtle bg-card-bg flex flex-col gap-3 rounded-md border p-5"
+                >
+                  <header className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Sparkles
+                        className="text-forest-emerald h-4 w-4"
+                        aria-hidden
+                      />
+                      <h2 className="font-title text-title-md text-slate-ink">
+                        Planning engine notes
+                      </h2>
+                    </div>
+                    <span className="font-label text-label-sm text-slate-muted">
+                      {aiAgentReply.provider} · {aiAgentReply.model}
+                    </span>
+                  </header>
+                  <AiReplyText
+                    text={displayAiReply(aiAgentReply.reply)}
+                    className="max-h-80 overflow-y-auto"
+                  />
+                </section>
+              )}
+            </div>
 
             <aside className="lg:sticky lg:top-24">
               <article className="border-border-subtle bg-card-bg flex flex-col gap-5 rounded-md border p-6">
@@ -377,7 +594,7 @@ export default function VendorComparePage() {
                     aria-hidden
                   />
                   <h2 className="font-headline text-headline-md text-slate-ink">
-                    Form-based comparison
+                    Dietary &amp; Quantity Audit
                   </h2>
                 </header>
 
@@ -410,25 +627,45 @@ export default function VendorComparePage() {
                   </li>
                   <li className="flex items-center justify-between gap-2">
                     <span className="font-body text-body-sm text-slate-ink">
-                      Dietary
-                    </span>
-                    <span className="font-label text-label-sm text-right">
-                      {dietarySummary || "None tagged"}
-                    </span>
-                  </li>
-                  <li className="flex items-center justify-between gap-2">
-                    <span className="font-body text-body-sm text-slate-ink">
-                      Pizzas (AI)
+                      Recommended Pizzas
                     </span>
                     <span className="font-label text-label-sm tabular-nums">
                       {pizzaCount ?? "—"}
                     </span>
                   </li>
+                  {activeDietary.map((d) => (
+                    <li
+                      key={d.id}
+                      className="border-border-subtle flex items-center justify-between gap-2 border-t pt-1.5"
+                    >
+                      <span className="font-body text-body-sm text-slate-ink">
+                        {d.name}
+                      </span>
+                      <span className="font-label text-label-sm tabular-nums">
+                        {d.count} guests
+                      </span>
+                    </li>
+                  ))}
                 </ul>
 
+                {allergyNotice && (
+                  <div
+                    role="note"
+                    className="bg-warning-soft border-warning-border flex items-start gap-2.5 rounded border p-3.5"
+                  >
+                    <AlertTriangle
+                      className="text-warm-amber mt-0.5 h-4 w-4 shrink-0"
+                      aria-hidden
+                    />
+                    <p className="font-body text-body-sm text-on-warning-soft text-pretty">
+                      {allergyNotice}
+                    </p>
+                  </div>
+                )}
+
                 <p className="font-body text-body-sm text-slate-muted text-pretty">
-                  Option A is ranked using your budget, delivery ETA, and how
-                  well each pizzeria fits the event details from Proceed.
+                  Option A is ranked using your budget ceiling, dietary
+                  coverage, delivery ETA, and venue distance.
                 </p>
 
                 {draft.selectedVendorLabel && (

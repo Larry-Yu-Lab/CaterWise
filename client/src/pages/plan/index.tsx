@@ -26,9 +26,11 @@ import { usePlanning } from "@/context/PlanningContext";
 import { AGE_OPTIONS, DURATION_OPTIONS } from "@/data/mock-plan";
 import {
   callAiAgent,
+  callPlanningEngine,
   displayAiReply,
   PROCEED_AGENT_PROMPT,
 } from "@/lib/ai-agent";
+import type { ParsedFileResult } from "@/lib/engine/file-parser";
 import { cn } from "@/lib/utils";
 
 function formatDisplayDate(isoDate: string) {
@@ -74,6 +76,11 @@ export default function EventParametersPage() {
   const [customName, setCustomName] = useState("");
   const [customCount, setCustomCount] = useState(1);
   const [dragActive, setDragActive] = useState(false);
+  const [parsingFiles, setParsingFiles] = useState(false);
+  const [fileParseNotice, setFileParseNotice] = useState<{
+    tone: "success" | "info";
+    text: string;
+  } | null>(null);
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
 
@@ -105,7 +112,7 @@ export default function EventParametersPage() {
 
   const formValid =
     guestValid && budgetValid && locationValid && datetimeValid && dietaryValid;
-  const canProceed = formValid && aiConnected && !agentLoading;
+  const canProceed = formValid && !agentLoading;
 
   async function onProceed() {
     if (!canProceed) return;
@@ -120,11 +127,13 @@ export default function EventParametersPage() {
     }, 50);
     try {
       const payload = proceedWithConstraints();
-      const result = await callAiAgent({
-        settings: aiSettings,
-        context: payload,
-        prompt: PROCEED_AGENT_PROMPT,
-      });
+      const result = aiConnected
+        ? await callAiAgent({
+            settings: aiSettings,
+            context: payload,
+            prompt: PROCEED_AGENT_PROMPT,
+          })
+        : await callPlanningEngine(payload);
       if (!result.ok) {
         setAgentError(result.error);
         return;
@@ -132,7 +141,9 @@ export default function EventParametersPage() {
       setAiAgentReply(result.reply);
     } catch (err) {
       setAgentError(
-        err instanceof Error ? err.message : "Failed to call AI agent",
+        err instanceof Error
+          ? err.message
+          : "Failed to generate recommendations",
       );
     } finally {
       setAgentLoading(false);
@@ -165,13 +176,104 @@ export default function EventParametersPage() {
     });
   }, [draft.guestCount, setDraft]);
 
-  function addFiles(fileList: FileList | null) {
+  async function addFiles(fileList: FileList | null) {
     if (!fileList?.length) return;
-    const names = Array.from(fileList).map((f) => f.name);
+    const files = Array.from(fileList);
+    const names = files.map((f) => f.name);
     setDraft((prev) => ({
       ...prev,
-      uploadedFiles: [...prev.uploadedFiles, ...names],
+      uploadedFiles: Array.from(new Set([...prev.uploadedFiles, ...names])),
     }));
+
+    setParsingFiles(true);
+    setFileParseNotice(null);
+
+    try {
+      const collectedLabels: string[] = [];
+      const summaries: string[] = [];
+      let fallbackNote: string | null = null;
+
+      for (const file of files) {
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 8192) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+        }
+        const contentBase64 = window.btoa(binary);
+
+        const res = await fetch("/api/plan/parse-file", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: file.name, contentBase64 }),
+        });
+        const data = (await res.json()) as
+          ParsedFileResult | { ok: false; error: string };
+        if (!data.ok) continue;
+
+        if (data.summary) summaries.push(`${file.name}: ${data.summary}`);
+        if (data.note) fallbackNote = data.note;
+
+        const ext = data.extracted;
+        if (Object.keys(ext).length > 0) {
+          collectedLabels.push(...data.extractedLabels);
+          setDraft((prev) => {
+            const nextGuestCount = ext.guestCount ?? prev.guestCount;
+            let nextDietary = prev.dietary.map((d) => ({ ...d }));
+            if (ext.dietary && ext.dietary.length > 0) {
+              for (const incoming of ext.dietary) {
+                if (!incoming.active || incoming.count <= 0) continue;
+                const match = nextDietary.find(
+                  (d) => d.name.toLowerCase() === incoming.name.toLowerCase(),
+                );
+                const cappedCount = Math.min(incoming.count, nextGuestCount);
+                if (match) {
+                  match.active = true;
+                  match.count = cappedCount;
+                } else {
+                  nextDietary.push({
+                    ...incoming,
+                    count: cappedCount,
+                  });
+                }
+              }
+            }
+            return {
+              ...prev,
+              guestCount: nextGuestCount,
+              budget: ext.budget ?? prev.budget,
+              location: ext.location ?? prev.location,
+              eventDate: ext.eventDate ?? prev.eventDate,
+              eventTime: ext.eventTime ?? prev.eventTime,
+              dietary: nextDietary,
+            };
+          });
+        }
+      }
+
+      if (summaries.length > 0) {
+        setDraft((prev) => ({
+          ...prev,
+          uploadedFileSummary: summaries.join("\n").slice(0, 1200),
+        }));
+      }
+
+      if (collectedLabels.length > 0) {
+        setFileParseNotice({
+          tone: "success",
+          text: `Auto-filled from ${names.join(", ")}: ${collectedLabels.join(", ")}`,
+        });
+      } else if (fallbackNote) {
+        setFileParseNotice({ tone: "info", text: fallbackNote });
+      }
+    } catch {
+      setFileParseNotice({
+        tone: "info",
+        text: "File attached by name; could not auto-parse contents.",
+      });
+    } finally {
+      setParsingFiles(false);
+    }
   }
 
   function toggleDietary(id: string) {
@@ -269,7 +371,7 @@ export default function EventParametersPage() {
                   onDrop={(e) => {
                     e.preventDefault();
                     setDragActive(false);
-                    addFiles(e.dataTransfer.files);
+                    void addFiles(e.dataTransfer.files);
                   }}
                   className={cn(
                     "border-border-strong bg-canvas-bg flex cursor-pointer flex-wrap items-center justify-between gap-4 rounded border border-dashed px-5 py-4 transition-colors",
@@ -297,7 +399,7 @@ export default function EventParametersPage() {
                     multiple
                     className="sr-only"
                     onChange={(e) => {
-                      addFiles(e.target.files);
+                      void addFiles(e.target.files);
                       e.target.value = "";
                     }}
                   />
@@ -316,6 +418,25 @@ export default function EventParametersPage() {
                     Select Files
                   </button>
                 </div>
+
+                {parsingFiles && (
+                  <p className="font-body text-body-sm text-slate-muted animate-pulse">
+                    Reading uploaded brief / guest sheet…
+                  </p>
+                )}
+
+                {fileParseNotice && (
+                  <p
+                    className={cn(
+                      "font-body text-body-sm rounded border px-3 py-2",
+                      fileParseNotice.tone === "success"
+                        ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
+                        : "bg-warning-soft border-warning-border text-on-warning-soft",
+                    )}
+                  >
+                    {fileParseNotice.text}
+                  </p>
+                )}
 
                 {draft.uploadedFiles.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -365,6 +486,7 @@ export default function EventParametersPage() {
                         setCustomName("");
                         setCustomCount(1);
                         setDragActive(false);
+                        setFileParseNotice(null);
                       }}
                       className="border-border-subtle bg-card-bg font-label text-label-md text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low focus-visible:ring-forest-emerald inline-flex shrink-0 items-center rounded border px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     >
@@ -983,7 +1105,11 @@ export default function EventParametersPage() {
                         : "bg-light-surface-container text-slate-muted border-border-subtle cursor-not-allowed border",
                     )}
                   >
-                    {agentLoading ? "Asking AI…" : "Proceed"}
+                    {agentLoading
+                      ? aiConnected
+                        ? "Asking AI…"
+                        : "Finding Vendors…"
+                      : "Proceed"}
                     {!agentLoading && (
                       <Sparkles className="h-5 w-5" aria-hidden />
                     )}
@@ -993,26 +1119,31 @@ export default function EventParametersPage() {
                       {agentError}
                     </p>
                   )}
-                  {formValid && !aiConnected ? (
-                    <p className="font-body text-body-sm text-on-error-soft text-center">
-                      Event details look good —{" "}
-                      <Link
-                        href="/settings/ai"
-                        className="font-label text-label-md underline underline-offset-2"
-                      >
-                        Setup AI
-                      </Link>{" "}
-                      to continue.
-                    </p>
-                  ) : (
-                    <p className="font-body text-body-sm text-slate-muted text-center">
-                      {agentLoading
-                        ? "Sending event context + attachments to your AI provider…"
-                        : canProceed
-                          ? "Sends constraints + files to AI. Reply appears below."
-                          : "Complete all mandatory constraints to continue."}
-                    </p>
-                  )}
+                  <p className="font-body text-body-sm text-slate-muted text-center">
+                    {agentLoading ? (
+                      aiConnected ? (
+                        "Sending event context + attachments to your AI provider…"
+                      ) : (
+                        "Calculating portions and ranking local Perth vendors…"
+                      )
+                    ) : !canProceed ? (
+                      "Complete all mandatory constraints to continue."
+                    ) : aiConnected ? (
+                      `Uses your connected AI (${aiSettings.provider} · ${aiSettings.model}) with constraints + brief notes.`
+                    ) : (
+                      <>
+                        Uses the built-in CaterWise Perth engine. You can also
+                        connect OpenAI, Gemini, Anthropic, or Ollama in{" "}
+                        <Link
+                          href="/settings/ai"
+                          className="font-label text-label-md text-light-primary underline underline-offset-2"
+                        >
+                          Setup AI
+                        </Link>
+                        .
+                      </>
+                    )}
+                  </p>
 
                   <div
                     ref={agentPanelRef}

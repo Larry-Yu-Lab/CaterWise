@@ -235,7 +235,27 @@ export async function callAiAgent(args: {
       idealPizzaCount: parsed.idealPizzaCount,
       budgetRealistic: parsed.budgetRealistic,
       budgetNote: parsed.budgetNote,
-      pizzerias: parsed.pizzerias,
+      pizzerias: parsed.pizzerias.map((p) => ({ ...p, dataStatus: "ai" })),
+      source: "llm",
     },
   };
+}
+
+export async function callPlanningEngine(
+  context: AiAgentPayload,
+): Promise<AgentCallResult> {
+  const response = await fetch("/api/plan/recommend", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ context }),
+  });
+
+  const data = (await response.json()) as
+    { ok: true; reply: AiAgentReply } | { ok: false; error: string };
+
+  if (!data.ok) {
+    return { ok: false, error: data.error };
+  }
+
+  return { ok: true, reply: data.reply };
 }
