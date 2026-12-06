@@ -15,6 +15,9 @@ type AgentBody = {
   settings?: AiSettingsBody;
   context?: unknown;
   prompt?: string;
+  feedback?: string;
+  feedbackHistory?: string[];
+  previousReply?: string;
 };
 
 type Ok = { ok: true; reply: string; model: string; provider: string };
@@ -87,11 +90,24 @@ export default async function handler(
         })
       : null;
 
+  const feedbackLines = [
+    ...(Array.isArray(body.feedbackHistory) ? body.feedbackHistory : []),
+    ...(typeof body.feedback === "string" && body.feedback.trim()
+      ? [body.feedback.trim()]
+      : []),
+  ];
+
   const userMessage = [
     "Event context (JSON) — analyse this, do not list it back:",
     JSON.stringify(context, null, 2),
     baseline
       ? `\nDeterministic portion baseline: ${baseline.idealPizzaCount} large pizzas (${baseline.idealTotalSlices} slices at ${baseline.slicesPerPerson} slices/guest).`
+      : "",
+    body.previousReply
+      ? `\nPrevious recommendation to update:\n${body.previousReply.slice(0, 1400)}`
+      : "",
+    feedbackLines.length > 0
+      ? `\nHuman feedback to apply (update the plan in real time accordingly):\n${feedbackLines.map((f, i) => `${i + 1}. ${f}`).join("\n")}`
       : "",
     "",
     "User request:",

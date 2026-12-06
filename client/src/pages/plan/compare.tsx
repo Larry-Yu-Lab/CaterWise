@@ -12,12 +12,24 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useMemo, useState } from "react";
 
-import { AiReplyText } from "@/components/planning/AiReplyText";
+import { AiSummaryPanel } from "@/components/planning/AiSummaryPanel";
 import { PlanningShell } from "@/components/planning/PlanningShell";
-import type { AiPizzeriaOption } from "@/context/PlanningContext";
+import { useAiSettings } from "@/context/AiSettingsContext";
+import type {
+  AiAgentPayload,
+  AiPizzeriaOption,
+} from "@/context/PlanningContext";
 import { usePlanning } from "@/context/PlanningContext";
-import { formatCurrency } from "@/data/mock-plan";
-import { displayAiReply } from "@/lib/ai-agent";
+import {
+  AGE_OPTIONS,
+  DURATION_OPTIONS,
+  formatCurrency,
+} from "@/data/mock-plan";
+import {
+  callAiAgent,
+  callPlanningEngine,
+  PROCEED_AGENT_PROMPT,
+} from "@/lib/ai-agent";
 import { checkAllergyWarning } from "@/lib/engine/planner";
 import { cn } from "@/lib/utils";
 
@@ -127,8 +139,12 @@ export default function VendorComparePage() {
     constraintsSummary,
     dietarySummary,
     aiAgentReply,
+    setAiAgentReply,
   } = usePlanning();
+  const { connected: aiConnected, settings: aiSettings } = useAiSettings();
   const [sortBy, setSortBy] = useState<SortKey>("match");
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
   const constraints = submittedConstraints ?? draft;
   const pizzerias = aiAgentReply?.pizzerias ?? [];
@@ -161,6 +177,52 @@ export default function VendorComparePage() {
   function selectVendor(id: string, label: string) {
     updateDraft({ selectedVendorId: id, selectedVendorLabel: label });
     void router.push("/plan/action");
+  }
+
+  async function onSubmitFeedback(feedback: string) {
+    if (feedbackLoading) return;
+    setFeedbackError(null);
+    setFeedbackLoading(true);
+    try {
+      const payload: AiAgentPayload = aiAgentPayload ?? {
+        ...constraints,
+        uploadedFiles: draft.uploadedFiles,
+        uploadedFileSummary: draft.uploadedFileSummary ?? "",
+        ageLabel:
+          AGE_OPTIONS.find((o) => o.value === constraints.ageFactor)?.label ??
+          AGE_OPTIONS[0].label,
+        durationLabel:
+          DURATION_OPTIONS.find((o) => o.value === constraints.durationFactor)
+            ?.label ?? DURATION_OPTIONS[0].label,
+        submittedAt: new Date().toISOString(),
+      };
+      const history = aiAgentReply?.feedbackHistory ?? [];
+      const result = aiConnected
+        ? await callAiAgent({
+            settings: aiSettings,
+            context: payload,
+            prompt: PROCEED_AGENT_PROMPT,
+            feedback,
+            feedbackHistory: history,
+            previousReply: aiAgentReply,
+          })
+        : await callPlanningEngine(payload, {
+            feedback,
+            feedbackHistory: history,
+            previousReply: aiAgentReply,
+          });
+      if (!result.ok) {
+        setFeedbackError(result.error);
+        return;
+      }
+      setAiAgentReply(result.reply);
+    } catch (err) {
+      setFeedbackError(
+        err instanceof Error ? err.message : "Failed to update plan",
+      );
+    } finally {
+      setFeedbackLoading(false);
+    }
   }
 
   return (
@@ -567,26 +629,19 @@ export default function VendorComparePage() {
 
               {aiAgentReply && (
                 <section
-                  aria-label="AI agent reply"
+                  aria-label="AI plan summary and feedback"
                   className="border-border-subtle bg-card-bg flex flex-col gap-3 rounded-md border p-5"
                 >
-                  <header className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Sparkles
-                        className="text-forest-emerald h-4 w-4"
-                        aria-hidden
-                      />
-                      <h2 className="font-title text-title-md text-slate-ink">
-                        Planning engine notes
-                      </h2>
-                    </div>
-                    <span className="font-label text-label-sm text-slate-muted">
-                      {aiAgentReply.provider} · {aiAgentReply.model}
-                    </span>
-                  </header>
-                  <AiReplyText
-                    text={displayAiReply(aiAgentReply.reply)}
-                    className="max-h-80 overflow-y-auto"
+                  {feedbackError && (
+                    <p className="font-body text-body-sm text-on-error-soft">
+                      {feedbackError}
+                    </p>
+                  )}
+                  <AiSummaryPanel
+                    reply={aiAgentReply}
+                    constraints={constraints}
+                    loading={feedbackLoading}
+                    onSubmitFeedback={onSubmitFeedback}
                   />
                 </section>
               )}

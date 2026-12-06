@@ -201,8 +201,15 @@ export async function callAiAgent(args: {
   settings: AiSettings;
   context: AiAgentPayload;
   prompt?: string;
+  feedback?: string;
+  feedbackHistory?: string[];
+  previousReply?: AiAgentReply | null;
 }): Promise<AgentCallResult> {
   const prompt = args.prompt ?? PROCEED_AGENT_PROMPT;
+  const allFeedback = [
+    ...(args.feedbackHistory ?? []),
+    ...(args.feedback?.trim() ? [args.feedback.trim()] : []),
+  ];
   const response = await fetch("/api/ai/agent", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -210,6 +217,9 @@ export async function callAiAgent(args: {
       settings: args.settings,
       context: args.context,
       prompt,
+      feedback: args.feedback,
+      feedbackHistory: args.feedbackHistory,
+      previousReply: args.previousReply?.reply,
     }),
   });
 
@@ -237,17 +247,31 @@ export async function callAiAgent(args: {
       budgetNote: parsed.budgetNote,
       pizzerias: parsed.pizzerias.map((p) => ({ ...p, dataStatus: "ai" })),
       source: "llm",
+      appliedFeedback: args.feedback?.trim()
+        ? [`Applied: "${args.feedback.trim()}"`]
+        : [],
+      feedbackHistory: allFeedback,
     },
   };
 }
 
 export async function callPlanningEngine(
   context: AiAgentPayload,
+  options?: {
+    feedback?: string;
+    feedbackHistory?: string[];
+    previousReply?: AiAgentReply | null;
+  },
 ): Promise<AgentCallResult> {
   const response = await fetch("/api/plan/recommend", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ context }),
+    body: JSON.stringify({
+      context,
+      feedback: options?.feedback,
+      feedbackHistory: options?.feedbackHistory,
+      previousReply: options?.previousReply,
+    }),
   });
 
   const data = (await response.json()) as

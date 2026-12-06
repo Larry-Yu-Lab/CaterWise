@@ -361,16 +361,191 @@ function evaluateShop(
   return { shop, option, score, hasAllDiets, underBudget };
 }
 
+export type EngineFeedbackOptions = {
+  feedback?: string;
+  feedbackHistory?: string[];
+  previousReply?: AiAgentReply | null;
+};
+
+function parseFeedbackDirectives(
+  allFeedback: string[],
+  previousReply?: AiAgentReply | null,
+) {
+  let priority: "balanced" | "cost" | "eta" | "rating" = "balanced";
+  let bufferMultiplier = 1.0;
+  const excludedShopIds = new Set<string>();
+  const extraDietGuests = {
+    vegan: 0,
+    vegetarian: 0,
+    glutenFree: 0,
+    halal: 0,
+    nutFree: 0,
+  };
+  const appliedLabels: string[] = [];
+
+  for (const raw of allFeedback) {
+    const lower = raw.toLowerCase();
+
+    if (
+      /\b(?:cheap|cheaper|budget|lower cost|save|less expensive|affordable)\b/.test(
+        lower,
+      )
+    ) {
+      priority = "cost";
+      appliedLabels.push("Prioritized lowest-cost vendor");
+    } else if (
+      /\b(?:fast|faster|quick|quicker|nearest|closest|eta|sooner)\b/.test(lower)
+    ) {
+      priority = "eta";
+      appliedLabels.push("Prioritized fastest delivery");
+    } else if (/\b(?:rating|quality|best rated|top rated)\b/.test(lower)) {
+      priority = "rating";
+      appliedLabels.push("Prioritized highest-rated vendor");
+    }
+
+    if (
+      /\b(?:more food|extra|buffer|bigger|hungrier|more pizza)\b/.test(lower)
+    ) {
+      bufferMultiplier = Math.min(2.0, bufferMultiplier + 0.2);
+      appliedLabels.push("Added +20% portion buffer");
+    } else if (/\b(?:less food|fewer|smaller|lighter|reduce)\b/.test(lower)) {
+      bufferMultiplier = Math.max(0.65, bufferMultiplier - 0.15);
+      appliedLabels.push("Reduced portion volume (-15%)");
+    }
+
+    const dietBoostRegex =
+      /(?:add|more|\+|extra)\s*(?:(\d+)\s*)?(vegan|vegetarian|gluten[- ]?free|gf|halal|nut[- ]?free)/gi;
+    for (const m of lower.matchAll(dietBoostRegex)) {
+      const amt = Math.max(1, Number(m[1] ?? 3));
+      const kind = m[2];
+      if (kind.includes("vegan")) {
+        extraDietGuests.vegan += amt;
+        appliedLabels.push(`+${amt} vegan guest allocation`);
+      } else if (kind.includes("vegetarian")) {
+        extraDietGuests.vegetarian += amt;
+        appliedLabels.push(`+${amt} vegetarian guest allocation`);
+      } else if (kind.includes("gluten") || kind === "gf") {
+        extraDietGuests.glutenFree += amt;
+        appliedLabels.push(`+${amt} GF guest allocation`);
+      } else if (kind.includes("halal")) {
+        extraDietGuests.halal += amt;
+        appliedLabels.push(`+${amt} Halal guest allocation`);
+      } else if (kind.includes("nut")) {
+        extraDietGuests.nutFree += amt;
+        appliedLabels.push(`+${amt} Nut-Free guest allocation`);
+      }
+    }
+
+    if (/\b(?:avoid|exclude|skip|remove|not|don'?t use)\b/.test(lower)) {
+      for (const shop of SHOPS) {
+        const shortName = shop.shopName.toLowerCase();
+        const letter = shop.shopId.replace("S0", "shop ").toLowerCase();
+        if (
+          lower.includes(letter) ||
+          shortName
+            .split(/[\s—-]+/)
+            .some((word) => word.length > 3 && lower.includes(word))
+        ) {
+          excludedShopIds.add(shop.shopId);
+          appliedLabels.push(`Excluded ${shop.shopName}`);
+        }
+      }
+    }
+
+    if (
+      /\b(?:swap|different vendor|other vendor|alternative|next option)\b/.test(
+        lower,
+      )
+    ) {
+      const prevTop = previousReply?.pizzerias?.[0];
+      if (prevTop?.id.startsWith("engine-s")) {
+        const sid = prevTop.id.replace("engine-", "").toUpperCase();
+        excludedShopIds.add(sid);
+        appliedLabels.push(`Swapped out ${prevTop.name}`);
+      }
+    }
+  }
+
+  return {
+    priority,
+    bufferMultiplier,
+    excludedShopIds,
+    extraDietGuests,
+    appliedLabels: Array.from(new Set(appliedLabels)),
+  };
+}
+
 export function runPlanningEngine(
   payload: AiAgentPayload,
   coords: { latitude: number; longitude: number } = DEFAULT_VENUE,
+  options?: EngineFeedbackOptions,
 ): AiAgentReply {
-  const req = calculatePizzaRequirements(payload);
-  const evaluated = SHOPS.map((shop) =>
+  const allFeedback = [
+    ...(options?.feedbackHistory ?? payload.feedbackHistory ?? []),
+    ...(options?.feedback ? [options.feedback] : []),
+  ]
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const directives = parseFeedbackDirectives(
+    allFeedback,
+    options?.previousReply,
+  );
+
+  const baseReq = calculatePizzaRequirements(payload);
+  const adjustedIdeal =
+    directives.bufferMultiplier === 1
+      ? baseReq.idealPizzaCount
+      : Math.max(
+          1,
+          directives.bufferMultiplier > 1
+            ? Math.max(
+                baseReq.idealPizzaCount + 1,
+                Math.round(
+                  baseReq.idealPizzaCount * directives.bufferMultiplier,
+                ),
+              )
+            : Math.round(baseReq.idealPizzaCount * directives.bufferMultiplier),
+        );
+
+  const req: PizzaRequirements = {
+    ...baseReq,
+    idealPizzaCount: adjustedIdeal,
+    veganGuests: baseReq.veganGuests + directives.extraDietGuests.vegan,
+    vegetarianGuests:
+      baseReq.vegetarianGuests + directives.extraDietGuests.vegetarian,
+    glutenFreeGuests:
+      baseReq.glutenFreeGuests + directives.extraDietGuests.glutenFree,
+    halalGuests: baseReq.halalGuests + directives.extraDietGuests.halal,
+    nutFreeGuests: baseReq.nutFreeGuests + directives.extraDietGuests.nutFree,
+  };
+
+  const eligibleShops = SHOPS.filter(
+    (s) => !directives.excludedShopIds.has(s.shopId),
+  );
+  const shopsPool = eligibleShops.length >= 2 ? eligibleShops : SHOPS;
+
+  const evaluated = shopsPool.map((shop) =>
     evaluateShop(shop, req, payload, coords),
   );
 
-  const byScore = [...evaluated].sort((a, b) => b.score - a.score);
+  const byScore = [...evaluated].sort((a, b) => {
+    if (directives.priority === "cost") {
+      return (
+        (a.option.estimatedCostAud ?? Infinity) -
+        (b.option.estimatedCostAud ?? Infinity)
+      );
+    }
+    if (directives.priority === "eta") {
+      return (
+        (a.option.etaMinutes ?? Infinity) - (b.option.etaMinutes ?? Infinity)
+      );
+    }
+    if (directives.priority === "rating") {
+      return b.shop.rating - a.shop.rating;
+    }
+    return b.score - a.score;
+  });
   const byCost = [...evaluated].sort(
     (a, b) =>
       (a.option.estimatedCostAud ?? Infinity) -
@@ -395,13 +570,20 @@ export function runPlanningEngine(
   }
 
   const pizzaCount = budgetRealistic ? req.idealPizzaCount : affordablePizzas;
+  const smallGroupNote =
+    payload.guestCount > 0 && payload.guestCount < 10
+      ? " (small group order)"
+      : "";
   const budgetNote = budgetRealistic
-    ? `Budget of $${budget.toLocaleString()} covers all ${req.idealPizzaCount} recommended pizzas (${underBudgetCount} of ${evaluated.length} Perth vendors fit within budget).`
+    ? `Budget of $${budget.toLocaleString()} covers ${req.idealPizzaCount} recommended pizzas${smallGroupNote} (${underBudgetCount} of ${evaluated.length} Perth vendors under ceiling).`
     : `Not a realistic budget for ${payload.guestCount} guests (${req.idealPizzaCount} ideal pizzas start at $${cheapestCost}). For $${budget.toLocaleString()} you can buy about ${affordablePizzas} pizzas before delivery.`;
 
   const optionA = byScore[0];
   const optionB =
-    byCost.find((e) => e.shop.shopId !== optionA.shop.shopId) ?? byScore[1];
+    directives.priority === "cost"
+      ? (byScore[1] ?? byScore[0])
+      : (byCost.find((e) => e.shop.shopId !== optionA.shop.shopId) ??
+        byScore[1]);
 
   const topIds = new Set(
     [optionA?.shop.shopId, optionB?.shop.shopId].filter(Boolean),
@@ -452,6 +634,8 @@ export function runPlanningEngine(
     source: "engine",
     otherVendors,
     allergyWarning: checkAllergyWarning(payload),
+    appliedFeedback: directives.appliedLabels,
+    feedbackHistory: allFeedback,
   };
 }
 

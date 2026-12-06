@@ -6,6 +6,9 @@ import { DEFAULT_VENUE } from "@/lib/engine/vendors";
 
 type RecommendRequest = {
   context?: AiAgentPayload;
+  feedback?: string;
+  feedbackHistory?: string[];
+  previousReply?: AiAgentReply | null;
 };
 
 type Ok = { ok: true; reply: AiAgentReply };
@@ -68,8 +71,23 @@ export default async function handler(
       .json({ ok: false, error: "Valid event context is required" });
   }
 
-  const coords = await geocodeAustralia(context.location ?? "");
-  const reply = runPlanningEngine(context, coords);
+  const hasCoords =
+    context.locationCoords &&
+    Number.isFinite(context.locationCoords.lat) &&
+    Number.isFinite(context.locationCoords.lon);
+
+  const coords = hasCoords
+    ? {
+        latitude: context.locationCoords!.lat,
+        longitude: context.locationCoords!.lon,
+      }
+    : await geocodeAustralia(context.location ?? "");
+
+  const reply = runPlanningEngine(context, coords, {
+    feedback: body.feedback,
+    feedbackHistory: body.feedbackHistory,
+    previousReply: body.previousReply,
+  });
 
   return res.status(200).json({ ok: true, reply });
 }

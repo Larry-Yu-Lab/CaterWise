@@ -18,7 +18,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { AiReplyText } from "@/components/planning/AiReplyText";
+import { AiSummaryPanel } from "@/components/planning/AiSummaryPanel";
 import { AusAddressInput } from "@/components/planning/AusAddressInput";
 import { PlanningShell } from "@/components/planning/PlanningShell";
 import { useAiSettings } from "@/context/AiSettingsContext";
@@ -27,7 +27,6 @@ import { AGE_OPTIONS, DURATION_OPTIONS } from "@/data/mock-plan";
 import {
   callAiAgent,
   callPlanningEngine,
-  displayAiReply,
   PROCEED_AGENT_PROMPT,
 } from "@/lib/ai-agent";
 import type { ParsedFileResult } from "@/lib/engine/file-parser";
@@ -63,6 +62,7 @@ export default function EventParametersPage() {
     setDraft,
     updateDraft,
     proceedWithConstraints,
+    aiAgentPayload,
     setAiAgentReply,
     aiAgentReply,
     clearAllData,
@@ -72,6 +72,7 @@ export default function EventParametersPage() {
   const { connected: aiConnected, settings: aiSettings } = useAiSettings();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const agentPanelRef = useRef<HTMLDivElement>(null);
+  const [now, setNow] = useState<Date | null>(null);
   const [showCustomDietary, setShowCustomDietary] = useState(false);
   const [customName, setCustomName] = useState("");
   const [customCount, setCustomCount] = useState(1);
@@ -88,20 +89,42 @@ export default function EventParametersPage() {
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
 
-  const guestValid = draft.guestCount >= 10;
+  useEffect(() => {
+    setNow(new Date());
+    const timer = window.setInterval(() => setNow(new Date()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const todayIso = useMemo(() => {
+    if (!now) return undefined;
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }, [now]);
+
+  const nowTimeHHMM = useMemo(() => {
+    if (!now) return undefined;
+    return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  }, [now]);
+
+  const guestValid = draft.guestCount >= 1;
+  const isSmallGroup = draft.guestCount >= 1 && draft.guestCount < 10;
   const budgetValid = draft.budget > 0;
   const locationValid = draft.location.trim().length > 0;
 
   const dateMissing = draft.eventDate.trim().length === 0;
   const timeMissing = draft.eventTime.trim().length === 0;
   const dateInPast = useMemo(() => {
-    if (!draft.eventDate) return false;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const selected = new Date(`${draft.eventDate}T00:00:00`);
-    return selected < today;
-  }, [draft.eventDate]);
-  const datetimeValid = !dateMissing && !timeMissing && !dateInPast;
+    if (!draft.eventDate || !todayIso) return false;
+    return draft.eventDate < todayIso;
+  }, [draft.eventDate, todayIso]);
+  const timeInPast = useMemo(() => {
+    if (!draft.eventDate || !draft.eventTime || !todayIso || !nowTimeHHMM) {
+      return false;
+    }
+    if (dateInPast) return false;
+    return draft.eventDate === todayIso && draft.eventTime < nowTimeHHMM;
+  }, [draft.eventDate, draft.eventTime, todayIso, nowTimeHHMM, dateInPast]);
+  const datetimeValid =
+    !dateMissing && !timeMissing && !dateInPast && !timeInPast;
 
   const activeDietary = draft.dietary.filter((d) => d.active);
   const dietaryTotal = activeDietary.reduce((sum, d) => sum + d.count, 0);
@@ -117,6 +140,46 @@ export default function EventParametersPage() {
   const formValid =
     guestValid && budgetValid && locationValid && datetimeValid && dietaryValid;
   const canProceed = formValid && !agentLoading;
+
+  const missingFields = useMemo(() => {
+    const missing: string[] = [];
+    if (!guestValid) missing.push("Guest Count");
+    if (!budgetValid) missing.push("Budget");
+    if (!locationValid) missing.push("Venue");
+    if (dateMissing || dateInPast) missing.push("Valid Date");
+    if (timeMissing || timeInPast) missing.push("Future Time");
+    if (!dietaryValid) missing.push("Dietary Counts");
+    return missing;
+  }, [
+    guestValid,
+    budgetValid,
+    locationValid,
+    dateMissing,
+    dateInPast,
+    timeMissing,
+    timeInPast,
+    dietaryValid,
+  ]);
+
+  const constraintsDirty = useMemo(() => {
+    if (!aiAgentReply || !aiAgentPayload) return false;
+    const activeSig = (tags: typeof draft.dietary) =>
+      tags
+        .filter((d) => d.active)
+        .map((d) => `${d.name}:${d.count}`)
+        .join("|");
+    return (
+      draft.guestCount !== aiAgentPayload.guestCount ||
+      draft.budget !== aiAgentPayload.budget ||
+      draft.location !== aiAgentPayload.location ||
+      draft.eventDate !== aiAgentPayload.eventDate ||
+      draft.eventTime !== aiAgentPayload.eventTime ||
+      draft.ageFactor !== aiAgentPayload.ageFactor ||
+      draft.durationFactor !== aiAgentPayload.durationFactor ||
+      draft.genderMalePct !== aiAgentPayload.genderMalePct ||
+      activeSig(draft.dietary) !== activeSig(aiAgentPayload.dietary)
+    );
+  }, [draft, aiAgentReply, aiAgentPayload]);
 
   async function onProceed(navigateToCompare = false) {
     if (!canProceed) return;
@@ -151,6 +214,41 @@ export default function EventParametersPage() {
         err instanceof Error
           ? err.message
           : "Failed to generate recommendations",
+      );
+    } finally {
+      setAgentLoading(false);
+    }
+  }
+
+  async function onSubmitFeedback(feedback: string) {
+    if (!formValid || agentLoading) return;
+    setAgentError(null);
+    setAgentLoading(true);
+    try {
+      const payload = proceedWithConstraints();
+      const history = aiAgentReply?.feedbackHistory ?? [];
+      const result = aiConnected
+        ? await callAiAgent({
+            settings: aiSettings,
+            context: payload,
+            prompt: PROCEED_AGENT_PROMPT,
+            feedback,
+            feedbackHistory: history,
+            previousReply: aiAgentReply,
+          })
+        : await callPlanningEngine(payload, {
+            feedback,
+            feedbackHistory: history,
+            previousReply: aiAgentReply,
+          });
+      if (!result.ok) {
+        setAgentError(result.error);
+        return;
+      }
+      setAiAgentReply(result.reply);
+    } catch (err) {
+      setAgentError(
+        err instanceof Error ? err.message : "Failed to update plan",
       );
     } finally {
       setAgentLoading(false);
@@ -231,7 +329,7 @@ export default function EventParametersPage() {
           dietary: nextDietary,
         };
         const missing: string[] = [];
-        if (merged.guestCount < 10) missing.push("Guest Count (10+)");
+        if (merged.guestCount < 1) missing.push("Guest Count (1+)");
         if (merged.budget <= 0) missing.push("Budget Ceiling");
         if (!merged.location.trim()) missing.push("Venue Address");
         if (!merged.eventDate.trim()) missing.push("Event Date");
@@ -645,8 +743,11 @@ export default function EventParametersPage() {
                     </button>
                   </div>
                   <p className="font-body text-body-md text-slate-muted">
-                    Required to calculate exact quantities and filter local
-                    vendors.
+                    Enter your core details below, then click{" "}
+                    <strong className="font-label text-slate-ink">
+                      Generate Plan &amp; Proceed
+                    </strong>{" "}
+                    to calculate portions and rank local vendors.
                   </p>
                 </header>
 
@@ -658,19 +759,26 @@ export default function EventParametersPage() {
                   <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
                     {/* Guest count */}
                     <div className="flex flex-col gap-1.5">
-                      <label className="flex items-center justify-between">
+                      <label className="flex items-center justify-between gap-2">
                         <span className="font-label text-label-md text-slate-ink">
                           Guest Count
                         </span>
-                        {guestValid && (
-                          <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
-                            <CheckCircle2
-                              className="text-forest-emerald h-3.5 w-3.5"
-                              aria-hidden
-                            />
-                            Valid
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {isSmallGroup && (
+                            <span className="font-label text-label-sm rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-800">
+                              Small group (&lt;10)
+                            </span>
+                          )}
+                          {guestValid && (
+                            <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
+                              <CheckCircle2
+                                className="text-forest-emerald h-3.5 w-3.5"
+                                aria-hidden
+                              />
+                              Valid
+                            </span>
+                          )}
+                        </div>
                       </label>
                       <div className="border-border-subtle focus-within:border-forest-emerald focus-within:ring-forest-emerald bg-card-bg flex items-center rounded border transition-colors focus-within:ring-1">
                         <button
@@ -678,7 +786,7 @@ export default function EventParametersPage() {
                           aria-label="Decrease guest count"
                           onClick={() =>
                             updateDraft({
-                              guestCount: Math.max(0, draft.guestCount - 1),
+                              guestCount: Math.max(1, draft.guestCount - 1),
                             })
                           }
                           className="text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low border-border-subtle inline-flex h-10 w-10 items-center justify-center rounded-l border-r"
@@ -714,14 +822,14 @@ export default function EventParametersPage() {
                         </button>
                       </div>
                       <span className="font-body text-body-sm text-slate-muted">
-                        Minimum 10 guests for local catering delivery.
+                        Supports small groups (1–9) up to 5,000 guests.
                       </span>
                       {!guestValid && (
                         <span
                           role="alert"
                           className="font-body text-body-sm text-error"
                         >
-                          Enter at least 10 guests to calculate portions.
+                          Enter at least 1 guest to calculate portions.
                         </span>
                       )}
                     </div>
@@ -790,7 +898,7 @@ export default function EventParametersPage() {
 
                   <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
                     {/* Location */}
-                    <label className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-label text-label-md text-slate-ink">
                           Event Location / Venue Address
@@ -808,11 +916,15 @@ export default function EventParametersPage() {
                       <AusAddressInput
                         value={draft.location}
                         valid={locationValid}
+                        coords={draft.locationCoords}
                         onChange={(location) => updateDraft({ location })}
+                        onCoordsChange={(locationCoords) =>
+                          updateDraft({ locationCoords })
+                        }
                       />
                       <span className="font-body text-body-sm text-slate-muted">
-                        Search and select an Australian address to verify vendor
-                        delivery radius.
+                        Type an Australian address or click View on map to pin
+                        your venue.
                       </span>
                       {!locationValid && (
                         <span
@@ -822,13 +934,13 @@ export default function EventParametersPage() {
                           Enter a venue address to check local logistics.
                         </span>
                       )}
-                    </label>
+                    </div>
 
                     {/* Date / time */}
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-label text-label-md text-slate-ink">
-                          Event Date & Serving Time Window
+                          Event Date & Serving Time
                         </span>
                         {datetimeValid && (
                           <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
@@ -848,6 +960,7 @@ export default function EventParametersPage() {
                           />
                           <input
                             type="date"
+                            min={todayIso}
                             aria-label="Event Date"
                             value={draft.eventDate}
                             onChange={(e) =>
@@ -868,6 +981,11 @@ export default function EventParametersPage() {
                           />
                           <input
                             type="time"
+                            min={
+                              todayIso && draft.eventDate === todayIso
+                                ? nowTimeHHMM
+                                : undefined
+                            }
                             aria-label="Serving Time Window"
                             value={draft.eventTime}
                             onChange={(e) =>
@@ -875,7 +993,7 @@ export default function EventParametersPage() {
                             }
                             className={cn(
                               "font-body text-body-md text-slate-ink bg-card-bg w-full rounded border py-2.5 pr-3 pl-9 tabular-nums transition-colors focus:ring-1 focus:outline-none",
-                              timeMissing
+                              timeMissing || timeInPast
                                 ? "border-error focus:border-error focus:ring-error"
                                 : "border-border-subtle focus:border-forest-emerald focus:ring-forest-emerald",
                             )}
@@ -883,7 +1001,8 @@ export default function EventParametersPage() {
                         </div>
                       </div>
                       <span className="font-body text-body-sm text-slate-muted">
-                        30-minute arrival buffer added automatically.
+                        30-minute arrival buffer included. Past dates &amp;
+                        times are blocked.
                       </span>
                       {dateMissing && (
                         <span
@@ -906,7 +1025,16 @@ export default function EventParametersPage() {
                           role="alert"
                           className="font-body text-body-sm text-error"
                         >
-                          Choose a serving time window.
+                          Choose a serving time.
+                        </span>
+                      )}
+                      {!timeMissing && timeInPast && (
+                        <span
+                          role="alert"
+                          className="font-body text-body-sm text-error"
+                        >
+                          Serving time cannot be in the past. Choose a later
+                          time today or a future date.
                         </span>
                       )}
                     </div>
@@ -1142,6 +1270,49 @@ export default function EventParametersPage() {
                   </label>
                 </div>
               </details>
+
+              {/* Clear bottom-of-form CTA so users know to click Proceed */}
+              <div
+                className={cn(
+                  "flex flex-wrap items-center justify-between gap-3 rounded-md border px-5 py-4",
+                  formValid
+                    ? "bg-primary-soft border-forest-emerald"
+                    : "bg-card-bg border-border-subtle",
+                )}
+              >
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-title text-title-md text-slate-ink">
+                    {formValid
+                      ? constraintsDirty
+                        ? "Constraints updated — refresh your plan"
+                        : "Ready! Click Generate Plan & Proceed"
+                      : "Next: Complete constraints to proceed"}
+                  </span>
+                  <span className="font-body text-body-sm text-slate-muted">
+                    {formValid
+                      ? "Generates your portion list and compares Perth vendors."
+                      : `Missing: ${missingFields.join(", ")}`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={!canProceed}
+                  onClick={() => void onProceed()}
+                  className={cn(
+                    "font-label text-label-md inline-flex shrink-0 items-center gap-2 rounded px-4 py-2.5 transition-colors",
+                    canProceed
+                      ? "bg-light-primary text-light-on-primary hover:bg-on-primary-soft"
+                      : "bg-light-surface-container text-slate-muted border-border-subtle cursor-not-allowed border",
+                  )}
+                >
+                  {agentLoading
+                    ? "Generating…"
+                    : constraintsDirty
+                      ? "Update Plan & Proceed"
+                      : "Generate Plan & Proceed"}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
             </div>
 
             {/* Live sanity check */}
@@ -1244,7 +1415,27 @@ export default function EventParametersPage() {
                   </div>
                 </div>
 
-                <footer className="flex flex-col gap-2 pt-2">
+                <footer className="flex flex-col gap-2.5 pt-2">
+                  {!formValid ? (
+                    <div className="bg-warning-soft border-warning-border text-on-warning-soft rounded border px-3 py-2">
+                      <span className="font-label text-label-sm">
+                        Missing: {missingFields.join(" · ")}
+                      </span>
+                    </div>
+                  ) : constraintsDirty ? (
+                    <div className="bg-warning-soft border-warning-border text-on-warning-soft rounded border px-3 py-2">
+                      <span className="font-label text-label-sm">
+                        Constraints changed — click below to update your plan.
+                      </span>
+                    </div>
+                  ) : !aiAgentReply ? (
+                    <div className="bg-primary-soft border-forest-emerald text-on-primary-soft rounded border px-3 py-2">
+                      <span className="font-label text-label-sm">
+                        Step 1 ready — click Generate Plan &amp; Proceed below.
+                      </span>
+                    </div>
+                  ) : null}
+
                   <button
                     type="button"
                     disabled={!canProceed}
@@ -1260,7 +1451,9 @@ export default function EventParametersPage() {
                       ? aiConnected
                         ? "Asking AI…"
                         : "Finding Vendors…"
-                      : "Proceed"}
+                      : constraintsDirty
+                        ? "Update Plan & Proceed"
+                        : "Generate Plan & Proceed"}
                     {!agentLoading && (
                       <Sparkles className="h-5 w-5" aria-hidden />
                     )}
@@ -1271,80 +1464,66 @@ export default function EventParametersPage() {
                     </p>
                   )}
                   <p className="font-body text-body-sm text-slate-muted text-center">
-                    {agentLoading ? (
-                      aiConnected ? (
-                        "Sending event context + attachments to your AI provider…"
-                      ) : (
-                        "Calculating portions and ranking local Perth vendors…"
-                      )
-                    ) : !canProceed ? (
-                      "Complete all mandatory constraints to continue."
-                    ) : aiConnected ? (
-                      `Uses your connected AI (${aiSettings.provider} · ${aiSettings.model}) with constraints + brief notes.`
+                    {aiConnected ? (
+                      `AI: ${aiSettings.provider} · ${aiSettings.model}`
                     ) : (
                       <>
-                        Uses the built-in CaterWise Perth engine. You can also
-                        connect OpenAI, Gemini, Anthropic, or Ollama in{" "}
+                        Using built-in engine ·{" "}
                         <Link
                           href="/settings/ai"
-                          className="font-label text-label-md text-light-primary underline underline-offset-2"
+                          className="font-label text-label-sm text-light-primary underline underline-offset-2"
                         >
                           Setup AI
                         </Link>
-                        .
                       </>
                     )}
                   </p>
 
                   <div
                     ref={agentPanelRef}
-                    className="border-border-subtle bg-canvas-bg mt-1 flex min-h-[160px] flex-col gap-3 rounded-md border p-4"
+                    className="border-border-subtle bg-canvas-bg mt-1 flex min-h-[140px] flex-col gap-3 rounded-md border p-4"
                     aria-live="polite"
                     aria-busy={agentLoading}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Sparkles
-                          className="text-forest-emerald h-4 w-4"
-                          aria-hidden
-                        />
-                        <span className="font-title text-title-md text-slate-ink">
-                          AI answer
-                        </span>
-                      </div>
-                      {aiAgentReply && (
-                        <span className="font-label text-label-sm text-slate-muted">
-                          {aiAgentReply.provider} · {aiAgentReply.model}
-                        </span>
-                      )}
-                    </div>
-
-                    {agentLoading ? (
+                    {agentLoading && !aiAgentReply ? (
                       <p className="font-body text-body-sm text-slate-muted animate-pulse">
-                        Waiting for the model…
+                        Calculating portions and matching nearby vendors…
                       </p>
                     ) : aiAgentReply ? (
-                      <>
-                        <div className="max-h-72 overflow-y-auto">
-                          <AiReplyText
-                            text={displayAiReply(aiAgentReply.reply)}
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => void router.push("/plan/compare")}
-                          className="bg-light-primary text-light-on-primary font-label text-label-md hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex w-full items-center justify-center gap-2 rounded px-4 py-2.5 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                        >
-                          Continue to vendors
-                          <ArrowRight className="h-4 w-4" aria-hidden />
-                        </button>
-                      </>
+                      <AiSummaryPanel
+                        reply={aiAgentReply}
+                        constraints={draft}
+                        loading={agentLoading}
+                        compact
+                        onSubmitFeedback={onSubmitFeedback}
+                        onContinueToCompare={() =>
+                          void router.push("/plan/compare")
+                        }
+                      />
                     ) : (
-                      <p className="font-body text-body-sm text-slate-muted">
-                        After you press Proceed, the AI will estimate how many
-                        pizzas to order and recommend 2 nearby pizzerias.
-                        Continue to vendors compares them using your form.
-                      </p>
+                      <div className="flex flex-col gap-2">
+                        <span className="font-title text-title-md text-slate-ink inline-flex items-center gap-1.5">
+                          <Sparkles
+                            className="text-forest-emerald h-4 w-4"
+                            aria-hidden
+                          />
+                          AI Plan Summary
+                        </span>
+                        <ul className="font-body text-body-sm text-slate-muted flex flex-col gap-1">
+                          <li>1. Fill constraints or drop an event file.</li>
+                          <li>
+                            2. Click{" "}
+                            <strong className="font-label text-slate-ink">
+                              Generate Plan &amp; Proceed
+                            </strong>{" "}
+                            above.
+                          </li>
+                          <li>
+                            3. Review your order list, refine via feedback, or
+                            view full screen.
+                          </li>
+                        </ul>
+                      </div>
                     )}
                   </div>
                 </footer>

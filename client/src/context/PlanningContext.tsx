@@ -20,6 +20,7 @@ export type EventConstraints = {
   guestCount: number;
   budget: number;
   location: string;
+  locationCoords?: { lat: number; lon: number } | null;
   eventDate: string;
   eventTime: string;
   dietary: DietaryTag[];
@@ -39,6 +40,7 @@ export type PlanningDraft = EventConstraints & {
 export type AiAgentPayload = EventConstraints & {
   uploadedFiles: string[];
   uploadedFileSummary?: string;
+  feedbackHistory?: string[];
   ageLabel: string;
   durationLabel: string;
   submittedAt: string;
@@ -91,6 +93,8 @@ export type AiAgentReply = {
   source?: "llm" | "engine";
   otherVendors?: AiPizzeriaOption[];
   allergyWarning?: string | null;
+  appliedFeedback?: string[];
+  feedbackHistory?: string[];
 };
 
 function freshDietary(): DietaryTag[] {
@@ -101,6 +105,7 @@ const defaultConstraints: EventConstraints = {
   guestCount: 20,
   budget: 0,
   location: "",
+  locationCoords: null,
   eventDate: "",
   eventTime: "",
   dietary: freshDietary(),
@@ -114,6 +119,7 @@ function createFreshDraft(): PlanningDraft {
     guestCount: 20,
     budget: 0,
     location: "",
+    locationCoords: null,
     eventDate: "",
     eventTime: "",
     dietary: freshDietary(),
@@ -159,6 +165,7 @@ function pickConstraints(draft: PlanningDraft): EventConstraints {
     guestCount: draft.guestCount,
     budget: draft.budget,
     location: draft.location,
+    locationCoords: draft.locationCoords ?? null,
     eventDate: draft.eventDate,
     eventTime: draft.eventTime,
     dietary: draft.dietary.map((tag) => ({ ...tag })),
@@ -276,6 +283,16 @@ function loadAiReply(): AiAgentReply | null {
         typeof parsed.allergyWarning === "string"
           ? parsed.allergyWarning
           : null,
+      appliedFeedback: Array.isArray(parsed.appliedFeedback)
+        ? parsed.appliedFeedback.filter(
+            (x): x is string => typeof x === "string",
+          )
+        : [],
+      feedbackHistory: Array.isArray(parsed.feedbackHistory)
+        ? parsed.feedbackHistory.filter(
+            (x): x is string => typeof x === "string",
+          )
+        : [],
     };
   } catch {
     return null;

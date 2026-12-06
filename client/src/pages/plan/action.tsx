@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { CaterWiseLogo } from "@/components/brand/CaterWiseLogo";
+import { dietBadgeClass } from "@/components/planning/AiSummaryPanel";
 import { PlanningShell } from "@/components/planning/PlanningShell";
 import { usePlanning } from "@/context/PlanningContext";
 import { formatCurrency } from "@/data/mock-plan";
@@ -403,70 +404,58 @@ export default function VendorActionPlanPage() {
                 </div>
 
                 <div className="border-border-subtle bg-card-bg overflow-hidden rounded-md border">
-                  <table className="w-full border-collapse text-left">
-                    <thead>
-                      <tr className="bg-canvas-bg border-border-subtle border-b">
-                        <th
-                          scope="col"
-                          className="font-label text-label-sm text-slate-muted px-4 py-2.5"
-                        >
-                          Item &amp; Quantity
-                        </th>
-                        <th
-                          scope="col"
-                          className="font-label text-label-sm text-slate-muted px-3 py-2.5 text-right tabular-nums"
-                        >
-                          Unit
-                        </th>
-                        <th
-                          scope="col"
-                          className="font-label text-label-sm text-slate-muted px-4 py-2.5 text-right tabular-nums"
-                        >
-                          Total
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-border-subtle divide-y">
-                      {breakdown.lines.map((line) => (
-                        <tr key={line.label}>
-                          <td
+                  <ul className="divide-border-subtle divide-y">
+                    {breakdown.lines.map((line) => (
+                      <li
+                        key={line.label}
+                        className="flex items-center justify-between gap-4 px-4 py-3"
+                      >
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <span
                             className={cn(
-                              "font-body text-body-sm px-4 py-3 tabular-nums",
+                              "font-body text-body-sm",
                               line.muted
                                 ? "text-slate-muted"
-                                : "text-slate-ink",
+                                : "text-slate-ink font-medium",
                             )}
                           >
-                            {line.muted
-                              ? line.label
-                              : `${line.quantity}x ${line.label}`}
-                          </td>
-                          <td className="font-body text-body-sm text-slate-muted px-3 py-3 text-right tabular-nums">
-                            {line.muted || line.unitPriceAud == null
-                              ? "—"
-                              : `$${line.unitPriceAud.toFixed(2)}`}
-                          </td>
-                          <td className="font-label text-label-sm text-slate-ink px-4 py-3 text-right tabular-nums">
+                            {line.label}
+                          </span>
+                          {!line.muted && line.dietaryType && (
+                            <span
+                              className={cn(
+                                "font-label text-label-sm rounded-full border px-2 py-0.5 text-[11px]",
+                                dietBadgeClass(line.dietaryType),
+                              )}
+                            >
+                              {line.dietaryType === "gluten-free"
+                                ? "Gluten-Free"
+                                : line.dietaryType.charAt(0).toUpperCase() +
+                                  line.dietaryType.slice(1)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-4 tabular-nums">
+                          {!line.muted && (
+                            <span className="font-label text-label-sm text-slate-muted">
+                              × {line.quantity}
+                            </span>
+                          )}
+                          <span className="font-label text-label-sm text-slate-ink min-w-[68px] text-right font-semibold">
                             ${line.totalAud.toFixed(2)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="bg-canvas-bg border-border-subtle border-t">
-                        <th
-                          scope="row"
-                          colSpan={2}
-                          className="font-label text-label-md text-slate-ink px-4 py-3"
-                        >
-                          Total Estimated Cost
-                        </th>
-                        <td className="font-headline text-headline-md text-slate-ink px-4 py-3 text-right tabular-nums">
-                          ${totalCost.toFixed(2)}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="bg-canvas-bg border-border-subtle flex items-center justify-between border-t px-4 py-3">
+                    <span className="font-label text-label-md text-slate-ink">
+                      Total Estimated Cost
+                    </span>
+                    <span className="font-headline text-headline-md text-light-primary tabular-nums">
+                      ${totalCost.toFixed(2)}
+                    </span>
+                  </div>
                 </div>
               </section>
 

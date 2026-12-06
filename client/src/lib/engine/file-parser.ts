@@ -622,7 +622,7 @@ function computeMissingRequired(
   extracted: Partial<EventConstraints>,
 ): string[] {
   const missing: string[] = [];
-  if (!extracted.guestCount || extracted.guestCount < 10) {
+  if (!extracted.guestCount || extracted.guestCount < 1) {
     missing.push("Guest Count");
   }
   if (!extracted.budget || extracted.budget <= 0) {
@@ -686,14 +686,16 @@ function extractFromText(text: string): {
 
   const venueMatch =
     text.match(
-      /(?:venue|location|address|where|deliver to)\s*[:=-]\s*([^\n|;]{3,140}?)(?=\.\s+(?:Budget|Date|Time|Serving|Guests?|Dietary|\d)|[\n|;]|$)/i,
+      /(?:venue|location|address|where|deliver to)\s*[:=-]\s*([^\n|;]{3,140}?)(?=(?:,\s*|\.\s+)(?:Budget|Date|Time|Serving|Guests?|Dietary|\d)|[\n|;]|$)/i,
     ) ?? text.match(/\bheld\s+at\s+([^\n|;.]{3,120})/i);
   if (venueMatch) {
     extracted.location = venueMatch[1].trim().replace(/[.,;]+$/, "");
   }
 
   const dateMatch =
-    text.match(/(?:date|when)\s*[:=-]\s*([^\n|;]{4,40})/i) ??
+    text.match(
+      /(?:date|when)\s*[:=-]\s*([^\n|;]{4,40}?)(?=(?:,\s*|\.\s+)(?:Budget|Date|Time|Serving|Venue|Location|Guests?|Dietary)|[\n|;]|$)/i,
+    ) ??
     text.match(
       /\b(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*(?:,?\s+\d{4})?)\b/i,
     );
