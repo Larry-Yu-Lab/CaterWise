@@ -184,10 +184,10 @@ function formatConstraintsSummary(constraints: EventConstraints) {
     .join(", ");
   const budgetLabel =
     constraints.budget > 0
-      ? `$${constraints.budget.toLocaleString()} Max`
+      ? `$${constraints.budget.toLocaleString()} max`
       : "Budget TBD";
   const timeLabel = constraints.eventTime || "Time TBD";
-  return `${constraints.guestCount} Guests • ${budgetLabel} • ${timeLabel} Delivery • ${dietarySummary || "No dietary tags"}`;
+  return `${constraints.guestCount} guests · ${budgetLabel} · ${timeLabel} · ${dietarySummary || "no dietary notes"}`;
 }
 
 type PlanningContextValue = {

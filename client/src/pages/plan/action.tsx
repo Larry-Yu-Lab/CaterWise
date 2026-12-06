@@ -145,7 +145,7 @@ export default function VendorActionPlanPage() {
     return (
       <>
         <Head>
-          <title>Vendor Action Plan — CaterWise</title>
+          <title>Order plan | CaterWise</title>
         </Head>
         <PlanningShell step={3}>
           <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-8 sm:px-8">
@@ -154,22 +154,21 @@ export default function VendorActionPlanPage() {
                 No vendor selected yet
               </h1>
               <p className="font-body text-body-md text-slate-muted">
-                Complete Step 1 (Event Constraints) and choose a vendor on Step
-                2 to generate your finalized order breakdown and copy-paste
-                script.
+                Complete Event details and pick a shop in Compare vendors to
+                build the itemised order and message.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link
                   href="/plan"
                   className="bg-light-primary text-light-on-primary font-label text-label-md hover:bg-on-primary-soft inline-flex items-center rounded px-4 py-2 transition-colors"
                 >
-                  Go to Event Constraints
+                  Go to event details
                 </Link>
                 <Link
                   href="/plan/compare"
                   className="border-border-strong bg-card-bg font-label text-label-md text-slate-ink hover:bg-light-surface-container-low inline-flex items-center rounded border px-4 py-2 transition-colors"
                 >
-                  Back to Compare
+                  Compare vendors
                 </Link>
               </div>
             </section>
@@ -189,7 +188,7 @@ export default function VendorActionPlanPage() {
   return (
     <>
       <Head>
-        <title>Vendor Action Plan — CaterWise</title>
+        <title>Order plan | CaterWise</title>
       </Head>
       <PlanningShell step={3}>
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -214,16 +213,16 @@ export default function VendorActionPlanPage() {
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
-                  className="bg-primary-soft border-forest-emerald text-on-primary-soft font-label text-label-sm rounded-full border px-3 py-1.5"
+                  className="bg-primary-soft border-forest-emerald/40 text-on-primary-soft font-label text-label-sm rounded border px-3 py-1.5"
                 >
-                  Open Finalized Plan Drawer
+                  View order plan
                 </button>
               </div>
             </section>
 
             <section className="flex flex-col gap-3">
               <h2 className="font-headline text-headline-lg text-slate-ink">
-                AI Fork in the Road
+                Shortlist
               </h2>
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 {forkOptions.map((option, idx) => {
@@ -246,15 +245,13 @@ export default function VendorActionPlanPage() {
                         <div className="flex items-center justify-between">
                           <span
                             className={cn(
-                              "font-label text-label-sm rounded-full border px-3 py-1",
+                              "font-label text-label-sm rounded px-2.5 py-1",
                               isA
-                                ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
-                                : "bg-warning-soft border-warning-border text-on-warning-soft",
+                                ? "bg-primary-soft text-on-primary-soft"
+                                : "bg-warning-soft text-on-warning-soft",
                             )}
                           >
-                            {isA
-                              ? "AI Top Pick — Best Match"
-                              : "Alternative Trade-off"}
+                            {isA ? "Best fit" : "Lower cost"}
                           </span>
                           <span className="font-label text-label-sm text-slate-muted">
                             Option {optionLetter}
@@ -319,7 +316,7 @@ export default function VendorActionPlanPage() {
 
           {drawerOpen && (
             <div
-              className="bg-slate-ink/15 fixed inset-0 z-30 transition-opacity"
+              className="bg-slate-ink/20 fixed inset-0 z-30 transition-opacity"
               onClick={() => setDrawerOpen(false)}
               aria-hidden
             />
@@ -341,19 +338,19 @@ export default function VendorActionPlanPage() {
                   size="sm"
                   className="mt-0.5 shrink-0"
                 />
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1">
                   <h1
                     id="drawer-title"
                     className="font-headline text-headline-lg text-slate-ink"
                   >
-                    Your Finalized Catering Plan
+                    Order plan
                   </h1>
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-title text-title-md text-slate-ink">
                       {selected.name}
                     </span>
                     <span className="text-slate-muted" aria-hidden>
-                      •
+                      ·
                     </span>
                     <span className="font-title text-title-md text-light-primary tabular-nums">
                       ${totalCost.toFixed(2)}
@@ -361,7 +358,7 @@ export default function VendorActionPlanPage() {
                     {constraints.budget > 0 && (
                       <span
                         className={cn(
-                          "font-label text-label-sm rounded-full px-2 py-0.5 tabular-nums",
+                          "font-label text-label-sm rounded px-2 py-0.5 tabular-nums",
                           budgetDelta >= 0
                             ? "bg-primary-soft text-on-primary-soft"
                             : "bg-warning-soft text-on-warning-soft",
@@ -395,7 +392,7 @@ export default function VendorActionPlanPage() {
                     id="order-breakdown-heading"
                     className="font-title text-title-md text-slate-ink"
                   >
-                    1. Exact Order Breakdown
+                    Order items
                   </h2>
                   <span className="font-label text-label-sm text-slate-muted tabular-nums">
                     {breakdown.totalPizzas} pizzas ({breakdown.totalSlices}{" "}
@@ -403,7 +400,7 @@ export default function VendorActionPlanPage() {
                   </span>
                 </div>
 
-                <div className="border-border-subtle bg-card-bg overflow-hidden rounded-md border">
+                <div className="border-border-subtle bg-card-bg overflow-hidden rounded border">
                   <ul className="divide-border-subtle divide-y">
                     {breakdown.lines.map((line) => (
                       <li
@@ -424,21 +421,21 @@ export default function VendorActionPlanPage() {
                           {!line.muted && line.dietaryType && (
                             <span
                               className={cn(
-                                "font-label text-label-sm rounded-full border px-2 py-0.5 text-[11px]",
+                                "font-label text-label-sm rounded border px-1.5 py-0.5 text-[11px]",
                                 dietBadgeClass(line.dietaryType),
                               )}
                             >
                               {line.dietaryType === "gluten-free"
-                                ? "Gluten-Free"
+                                ? "Gluten-free"
                                 : line.dietaryType.charAt(0).toUpperCase() +
-                                  line.dietaryType.slice(1)}
+                                line.dietaryType.slice(1)}
                             </span>
                           )}
                         </div>
                         <div className="flex shrink-0 items-center gap-4 tabular-nums">
                           {!line.muted && (
                             <span className="font-label text-label-sm text-slate-muted">
-                              × {line.quantity}
+                              x{line.quantity}
                             </span>
                           )}
                           <span className="font-label text-label-sm text-slate-ink min-w-[68px] text-right font-semibold">
@@ -450,7 +447,7 @@ export default function VendorActionPlanPage() {
                   </ul>
                   <div className="bg-canvas-bg border-border-subtle flex items-center justify-between border-t px-4 py-3">
                     <span className="font-label text-label-md text-slate-ink">
-                      Total Estimated Cost
+                      Estimated total
                     </span>
                     <span className="font-headline text-headline-md text-light-primary tabular-nums">
                       ${totalCost.toFixed(2)}
@@ -467,9 +464,9 @@ export default function VendorActionPlanPage() {
                   id="fulfillment-heading"
                   className="font-title text-title-md text-slate-ink"
                 >
-                  2. Where &amp; How to Buy
+                  Vendor details
                 </h2>
-                <div className="bg-canvas-bg border-border-subtle flex flex-col gap-3.5 rounded-md border p-4">
+                <div className="bg-canvas-bg border-border-subtle flex flex-col gap-3.5 rounded border p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5">
                       <Store
@@ -485,13 +482,13 @@ export default function VendorActionPlanPage() {
                             ? `${selected.distanceKm} km`
                             : "Local delivery"}{" "}
                           {selected.etaMinutes != null
-                            ? `/ ~${selected.etaMinutes} mins`
+                            ? `· ~${selected.etaMinutes} mins`
                             : ""}{" "}
                           from {constraints.location || "venue"}
                         </span>
                       </div>
                     </div>
-                    <span className="bg-warning-soft border-warning-border text-on-warning-soft font-label text-label-sm inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1">
+                    <span className="bg-warning-soft border-warning-border text-on-warning-soft font-label text-label-sm inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1">
                       <Clock
                         className="text-warm-amber h-3.5 w-3.5"
                         aria-hidden
@@ -503,7 +500,7 @@ export default function VendorActionPlanPage() {
                     {selected.phone ? (
                       <div className="flex items-center gap-2">
                         <Phone
-                          className="text-slate-muted h-5 w-5"
+                          className="text-slate-muted h-4 w-4"
                           aria-hidden
                         />
                         <span className="font-label text-label-md text-slate-ink tabular-nums">
@@ -512,7 +509,7 @@ export default function VendorActionPlanPage() {
                       </div>
                     ) : (
                       <span className="font-body text-body-sm text-slate-muted">
-                        Confirm delivery &amp; menu online
+                        Confirm delivery and menu online
                       </span>
                     )}
                     <a
@@ -521,7 +518,7 @@ export default function VendorActionPlanPage() {
                       rel="noopener noreferrer"
                       className="border-border-strong bg-card-bg font-label text-label-sm text-slate-ink hover:bg-light-surface-container-low focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded border px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     >
-                      Open Vendor Link / Map
+                      Open map / menu
                       <ExternalLink
                         className="text-slate-muted h-4 w-4"
                         aria-hidden
@@ -540,7 +537,7 @@ export default function VendorActionPlanPage() {
                     id="script-heading"
                     className="font-title text-title-md text-slate-ink"
                   >
-                    3. Copy-Paste Order Script
+                    Message to send
                   </h2>
                   <button
                     type="button"
@@ -548,7 +545,7 @@ export default function VendorActionPlanPage() {
                     className="border-border-subtle bg-card-bg font-label text-label-sm text-slate-ink hover:bg-light-surface-container-low focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   >
                     <Copy className="text-slate-muted h-4 w-4" aria-hidden />
-                    {copied ? "Copied" : "Copy Order Text"}
+                    {copied ? "Copied" : "Copy message"}
                   </button>
                 </div>
                 <div className="bg-light-surface-container-low border-border-subtle rounded border p-4">
@@ -560,23 +557,22 @@ export default function VendorActionPlanPage() {
 
               {(allergyNotice ||
                 (selected.warnings && selected.warnings.length > 0)) && (
-                <div className="bg-warning-soft border-warning-border flex items-start gap-2.5 rounded border p-3.5">
-                  <AlertTriangle
-                    className="text-warm-amber mt-0.5 h-5 w-5 shrink-0"
-                    aria-hidden
-                  />
-                  <p className="font-body text-body-sm text-on-warning-soft">
-                    {selected.warnings?.[0] || allergyNotice}
-                  </p>
-                </div>
-              )}
+                  <div className="bg-warning-soft border-warning-border flex items-start gap-2.5 rounded border p-3.5">
+                    <AlertTriangle
+                      className="text-warm-amber mt-0.5 h-5 w-5 shrink-0"
+                      aria-hidden
+                    />
+                    <p className="font-body text-body-sm text-on-warning-soft">
+                      {selected.warnings?.[0] || allergyNotice}
+                    </p>
+                  </div>
+                )}
             </div>
 
             <footer className="border-border-subtle bg-card-bg flex shrink-0 flex-col gap-2 border-t px-6 py-4">
               {exported && (
-                <div className="bg-primary-soft border-forest-emerald text-on-primary-soft font-label text-label-sm rounded border px-3 py-2 text-center">
-                  Plan summary copied to clipboard — ready to paste into Slack
-                  or email.
+                <div className="bg-primary-soft border-forest-emerald/40 text-on-primary-soft font-label text-label-sm rounded border px-3 py-2 text-center">
+                  Copied to clipboard.
                 </div>
               )}
               <div className="flex items-center gap-2">
@@ -585,8 +581,8 @@ export default function VendorActionPlanPage() {
                   onClick={() => void exportPlan()}
                   className="bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex flex-1 items-center justify-center gap-2 rounded px-5 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                 >
-                  <Share className="h-5 w-5" aria-hidden />
-                  Export Plan &amp; Share with Team
+                  <Share className="h-4 w-4" aria-hidden />
+                  Copy full summary
                 </button>
                 <button
                   type="button"

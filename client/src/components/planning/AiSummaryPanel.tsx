@@ -7,7 +7,6 @@ import {
   MessageSquarePlus,
   RefreshCw,
   Send,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -31,49 +30,49 @@ const QUICK_FEEDBACK_CHIPS = [
   {
     label: "Cheaper option",
     prompt: "Find a cheaper vendor option",
-    tone: "bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100",
+    dotClass: "bg-warm-amber",
   },
   {
     label: "Faster delivery",
     prompt: "Prioritize faster delivery ETA",
-    tone: "bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100",
+    dotClass: "bg-sky-600",
   },
   {
-    label: "Add extra buffer",
+    label: "Add extra food",
     prompt: "Add extra food buffer (+20%)",
-    tone: "bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100",
+    dotClass: "bg-forest-emerald",
   },
   {
     label: "Swap top vendor",
     prompt: "Swap top vendor for an alternative",
-    tone: "bg-violet-50 border-violet-200 text-violet-900 hover:bg-violet-100",
+    dotClass: "bg-slate-muted",
   },
 ] as const;
 
 export function dietBadgeClass(dietaryType?: string): string {
   const t = (dietaryType ?? "").toLowerCase();
   if (t.includes("vegan")) {
-    return "bg-emerald-50 text-emerald-800 border-emerald-200";
+    return "bg-emerald-50/70 text-emerald-900 border-emerald-200/80";
   }
   if (t.includes("gluten") || t === "gf") {
-    return "bg-amber-50 text-amber-900 border-amber-200";
+    return "bg-amber-50/70 text-amber-900 border-amber-200/80";
   }
   if (t.includes("halal")) {
-    return "bg-sky-50 text-sky-900 border-sky-200";
+    return "bg-sky-50/70 text-sky-900 border-sky-200/80";
   }
   if (t.includes("nut")) {
-    return "bg-rose-50 text-rose-900 border-rose-200";
+    return "bg-rose-50/70 text-rose-900 border-rose-200/80";
   }
   if (t.includes("veg")) {
-    return "bg-lime-50 text-lime-900 border-lime-200";
+    return "bg-lime-50/70 text-lime-900 border-lime-200/80";
   }
-  return "bg-slate-100 text-slate-700 border-slate-200";
+  return "bg-light-surface-container-low text-slate-muted border-border-subtle";
 }
 
 function formatDietPill(dietaryType?: string): string {
   const t = (dietaryType ?? "standard").trim();
   if (!t || t === "standard") return "Standard";
-  if (t === "gf" || t.includes("gluten")) return "Gluten-Free";
+  if (t === "gf" || t.includes("gluten")) return "Gluten-free";
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
@@ -115,12 +114,11 @@ export function AiSummaryPanel({
     const isRealistic = reply.budgetRealistic !== false;
     return (
       <div className="flex flex-col gap-3">
-        {/* Colour-coded status banner */}
         <div
           className={cn(
-            "flex items-start gap-2.5 rounded-md border px-3.5 py-2.5",
+            "flex items-start gap-2.5 rounded border px-3.5 py-2.5",
             isRealistic
-              ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
+              ? "bg-primary-soft border-forest-emerald/40 text-on-primary-soft"
               : "bg-warning-soft border-warning-border text-on-warning-soft",
           )}
         >
@@ -137,7 +135,7 @@ export function AiSummaryPanel({
           )}
           <div className="flex flex-col gap-0.5">
             <span className="font-label text-label-sm font-semibold">
-              {isRealistic ? "Budget fits" : "Budget alert"}
+              {isRealistic ? "Within budget" : "Over budget"}
             </span>
             {reply.budgetNote && (
               <p className="font-body text-body-sm text-pretty">
@@ -147,47 +145,45 @@ export function AiSummaryPanel({
           </div>
         </div>
 
-        {/* 3-up quick metric chips */}
-        <div className="grid grid-cols-3 gap-2">
-          <div className="border-border-subtle bg-card-bg flex flex-col rounded border px-3 py-2">
+        <div className="border-border-subtle bg-card-bg divide-border-subtle grid grid-cols-3 divide-x rounded border">
+          <div className="flex flex-col px-3 py-2">
             <span className="font-label text-label-sm text-slate-muted">
               Pizzas
             </span>
             <span className="font-headline text-headline-md text-slate-ink tabular-nums">
-              {reply.pizzaCount ?? "—"}
+              {reply.pizzaCount ?? "n/a"}
             </span>
           </div>
-          <div className="border-border-subtle bg-card-bg flex flex-col rounded border px-3 py-2">
+          <div className="flex flex-col px-3 py-2">
             <span className="font-label text-label-sm text-slate-muted">
-              Ideal
+              Recommended
             </span>
             <span className="font-headline text-headline-md text-slate-ink tabular-nums">
-              {reply.idealPizzaCount ?? "—"}
+              {reply.idealPizzaCount ?? "n/a"}
             </span>
           </div>
-          <div className="border-border-subtle bg-card-bg flex flex-col rounded border px-3 py-2">
+          <div className="flex flex-col px-3 py-2">
             <span className="font-label text-label-sm text-slate-muted">
-              Top Est.
+              Top estimate
             </span>
             <span className="font-headline text-headline-md text-light-primary tabular-nums">
               {topVendor?.estimatedCostAud != null
                 ? formatCurrency(topVendor.estimatedCostAud)
-                : "—"}
+                : "n/a"}
             </span>
           </div>
         </div>
 
-        {/* Applied feedback banner */}
         {reply.appliedFeedback && reply.appliedFeedback.length > 0 && (
-          <div className="flex flex-col gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-3 py-2.5 text-sky-900">
-            <span className="font-label text-label-sm font-medium">
-              Updated from your feedback:
+          <div className="border-border-subtle bg-light-surface-container-low flex flex-col gap-1.5 rounded border px-3 py-2.5">
+            <span className="font-label text-label-sm text-slate-ink font-medium">
+              Adjustments applied
             </span>
             <div className="flex flex-wrap gap-1.5">
               {reply.appliedFeedback.map((item) => (
                 <span
                   key={item}
-                  className="font-label text-label-sm rounded-full border border-sky-300 bg-white px-2.5 py-0.5 text-sky-900"
+                  className="font-label text-label-sm border-border-subtle bg-card-bg text-slate-ink rounded border px-2 py-0.5"
                 >
                   {item}
                 </span>
@@ -202,10 +198,10 @@ export function AiSummaryPanel({
   function renderOrderList() {
     if (!breakdown || !topVendor) return null;
     return (
-      <div className="border-border-subtle bg-card-bg flex flex-col overflow-hidden rounded-md border">
+      <div className="border-border-subtle bg-card-bg flex flex-col overflow-hidden rounded border">
         <div className="bg-canvas-bg border-border-subtle flex items-center justify-between gap-2 border-b px-3.5 py-2.5">
           <span className="font-label text-label-sm text-slate-ink font-semibold">
-            Order Summary ({topVendor.name})
+            Order items ({topVendor.name})
           </span>
           <span className="font-label text-label-sm text-slate-muted tabular-nums">
             {breakdown.totalPizzas} pizzas
@@ -230,7 +226,7 @@ export function AiSummaryPanel({
                 {!line.muted && (
                   <span
                     className={cn(
-                      "font-label text-label-sm rounded-full border px-2 py-0.5 text-[11px]",
+                      "font-label text-label-sm rounded border px-1.5 py-0.5 text-[11px]",
                       dietBadgeClass(line.dietaryType),
                     )}
                   >
@@ -241,7 +237,7 @@ export function AiSummaryPanel({
               <div className="flex shrink-0 items-center gap-3 tabular-nums">
                 {!line.muted && (
                   <span className="font-label text-label-sm text-slate-muted">
-                    × {line.quantity}
+                    x{line.quantity}
                   </span>
                 )}
                 <span className="font-label text-label-sm text-slate-ink min-w-[60px] text-right font-semibold">
@@ -254,7 +250,7 @@ export function AiSummaryPanel({
 
         <div className="bg-canvas-bg border-border-subtle flex items-center justify-between border-t px-3.5 py-2.5">
           <span className="font-label text-label-sm text-slate-ink font-semibold">
-            Estimated Total
+            Estimated total
           </span>
           <span className="font-title text-title-md text-light-primary tabular-nums">
             ${breakdown.totalCost.toFixed(2)}
@@ -269,7 +265,7 @@ export function AiSummaryPanel({
     return (
       <div className="flex flex-col gap-2.5">
         <span className="font-label text-label-sm text-slate-muted">
-          Recommended Vendors
+          Top two options
         </span>
         {reply.pizzerias.map((p, idx) => {
           const isA = idx === 0;
@@ -283,19 +279,19 @@ export function AiSummaryPanel({
             <div
               key={p.id}
               className={cn(
-                "bg-card-bg flex flex-col gap-2 rounded-md border p-3.5",
-                isA ? "border-forest-emerald" : "border-border-subtle",
+                "bg-card-bg flex flex-col gap-2 rounded border p-3.5",
+                isA ? "border-forest-emerald/60" : "border-border-subtle",
               )}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={cn(
-                        "font-label text-label-sm rounded-full border px-2 py-0.5",
+                        "font-label text-label-sm rounded px-2 py-0.5",
                         isA
-                          ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
-                          : "bg-warning-soft border-warning-border text-on-warning-soft",
+                          ? "bg-primary-soft text-on-primary-soft"
+                          : "bg-warning-soft text-on-warning-soft",
                       )}
                     >
                       Option {isA ? "A" : "B"}
@@ -314,11 +310,11 @@ export function AiSummaryPanel({
                   <div className="font-title text-title-md text-slate-ink">
                     {p.estimatedCostAud != null
                       ? formatCurrency(p.estimatedCostAud)
-                      : "—"}
+                      : "n/a"}
                   </div>
                   {p.etaMinutes != null && (
                     <div className="font-label text-label-sm text-slate-muted">
-                      {p.etaMinutes} min ETA
+                      {p.etaMinutes} min est.
                     </div>
                   )}
                 </div>
@@ -331,11 +327,8 @@ export function AiSummaryPanel({
                       key={b}
                       className="font-body text-body-sm text-slate-ink flex items-start gap-1.5"
                     >
-                      <span
-                        className="text-forest-emerald mt-0.5 shrink-0"
-                        aria-hidden
-                      >
-                        •
+                      <span className="text-slate-muted shrink-0" aria-hidden>
+                        -
                       </span>
                       <span>{b}</span>
                     </li>
@@ -348,9 +341,9 @@ export function AiSummaryPanel({
                   href={p.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-label text-label-sm text-forest-emerald inline-flex w-fit items-center gap-1 hover:underline"
+                  className="font-label text-label-sm text-light-primary inline-flex w-fit items-center gap-1 hover:underline"
                 >
-                  Open vendor link
+                  View map
                   <ExternalLink className="h-3 w-3" aria-hidden />
                 </a>
               )}
@@ -367,15 +360,15 @@ export function AiSummaryPanel({
         <div className="flex items-center justify-between gap-2">
           <span className="font-label text-label-sm text-slate-ink inline-flex items-center gap-1.5 font-medium">
             <MessageSquarePlus
-              className="text-forest-emerald h-4 w-4"
+              className="text-slate-muted h-4 w-4"
               aria-hidden
             />
-            Refine this plan in real time
+            Adjust this order
           </span>
           {loading && (
             <span className="font-label text-label-sm text-forest-emerald inline-flex items-center gap-1">
               <RefreshCw className="h-3 w-3 animate-spin" aria-hidden />
-              Updating…
+              Updating...
             </span>
           )}
         </div>
@@ -387,11 +380,12 @@ export function AiSummaryPanel({
               type="button"
               disabled={loading}
               onClick={() => void handleFeedback(chip.prompt)}
-              className={cn(
-                "font-label text-label-sm rounded-full border px-2.5 py-1 transition-colors disabled:opacity-50",
-                chip.tone,
-              )}
+              className="font-label text-label-sm border-border-subtle bg-card-bg text-slate-ink hover:bg-light-surface-container-low inline-flex items-center gap-1.5 rounded border px-2.5 py-1 transition-colors disabled:opacity-50"
             >
+              <span
+                className={cn("h-1.5 w-1.5 rounded-full", chip.dotClass)}
+                aria-hidden
+              />
               {chip.label}
             </button>
           ))}
@@ -409,7 +403,7 @@ export function AiSummaryPanel({
                 void handleFeedback(feedbackText);
               }
             }}
-            placeholder="e.g. 'add 4 vegan guests', 'avoid Shop B', 'cheaper'"
+            placeholder="e.g. add 4 vegan guests, skip Northbridge, cheaper"
             className="border-border-subtle bg-card-bg font-body text-body-sm text-slate-ink placeholder:text-slate-muted focus:border-forest-emerald focus:ring-forest-emerald flex-1 rounded border px-3 py-2 focus:ring-1 focus:outline-none disabled:opacity-60"
           />
           <button
@@ -419,7 +413,7 @@ export function AiSummaryPanel({
             className="bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-on-primary-soft inline-flex shrink-0 items-center gap-1.5 rounded px-3.5 py-2 transition-colors disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" aria-hidden />
-            Update Plan
+            Apply
           </button>
         </div>
       </div>
@@ -429,14 +423,10 @@ export function AiSummaryPanel({
   return (
     <>
       <div className="flex flex-col gap-3">
-        {/* Top bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sparkles className="text-forest-emerald h-4 w-4" aria-hidden />
-            <span className="font-title text-title-md text-slate-ink">
-              AI Plan Summary
-            </span>
-          </div>
+          <span className="font-title text-title-md text-slate-ink">
+            Order plan
+          </span>
           <div className="flex items-center gap-2">
             <span className="font-label text-label-sm text-slate-muted hidden sm:inline">
               {reply.provider}
@@ -447,7 +437,7 @@ export function AiSummaryPanel({
               className="border-border-subtle bg-card-bg text-slate-ink hover:bg-light-surface-container-low font-label text-label-sm focus-visible:ring-forest-emerald inline-flex items-center gap-1 rounded border px-2.5 py-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
               <Maximize2 className="h-3.5 w-3.5" aria-hidden />
-              Full Screen
+              Expand
             </button>
           </div>
         </div>
@@ -463,7 +453,7 @@ export function AiSummaryPanel({
           {renderOrderList()}
           {renderVendorCards()}
           {reply.allergyWarning && (
-            <div className="bg-warning-soft border-warning-border flex items-start gap-2 rounded-md border p-3">
+            <div className="bg-warning-soft border-warning-border flex items-start gap-2 rounded border p-3">
               <AlertTriangle
                 className="text-warm-amber mt-0.5 h-4 w-4 shrink-0"
                 aria-hidden
@@ -483,18 +473,17 @@ export function AiSummaryPanel({
             onClick={onContinueToCompare}
             className="bg-light-primary text-light-on-primary font-label text-label-md hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex w-full items-center justify-center gap-2 rounded px-4 py-2.5 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
           >
-            Continue to Compare Vendors
+            Compare vendors
             <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
         )}
       </div>
 
-      {/* Full-Screen AI Summary Modal */}
       {fullScreen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Full-screen AI Plan Summary"
+          aria-label="Expanded order plan"
           onClick={() => setFullScreen(false)}
           className="bg-slate-ink/45 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[2px] sm:p-8"
         >
@@ -507,7 +496,7 @@ export function AiSummaryPanel({
                 <CaterWiseLogo variant="mark" size="sm" className="shrink-0" />
                 <div>
                   <h2 className="font-headline text-headline-md text-slate-ink">
-                    AI Plan Summary — Full View
+                    Order plan
                   </h2>
                   <p className="font-body text-body-sm text-slate-muted">
                     {reply.provider} · {reply.model}
@@ -516,7 +505,7 @@ export function AiSummaryPanel({
               </div>
               <button
                 type="button"
-                aria-label="Close full-screen summary"
+                aria-label="Close expanded view"
                 onClick={() => setFullScreen(false)}
                 className="border-border-subtle bg-card-bg text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low inline-flex h-9 w-9 items-center justify-center rounded border"
               >
@@ -529,7 +518,7 @@ export function AiSummaryPanel({
                 {renderStatusAndMetrics()}
                 {renderOrderList()}
                 {reply.allergyWarning && (
-                  <div className="bg-warning-soft border-warning-border flex items-start gap-2 rounded-md border p-3.5">
+                  <div className="bg-warning-soft border-warning-border flex items-start gap-2 rounded border p-3.5">
                     <AlertTriangle
                       className="text-warm-amber mt-0.5 h-4 w-4 shrink-0"
                       aria-hidden
@@ -564,7 +553,7 @@ export function AiSummaryPanel({
                   }}
                   className="bg-light-primary text-light-on-primary font-label text-label-md hover:bg-on-primary-soft inline-flex items-center gap-2 rounded px-5 py-2"
                 >
-                  Continue to Compare Vendors
+                  Compare vendors
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </button>
               </footer>

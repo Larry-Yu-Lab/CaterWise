@@ -3,7 +3,7 @@
  *
  * Mirrors `ai_engine/catering_data.xlsx` (sheets: shops, menu, guidelines)
  * from the AI engine prototype (`ai_engine/hackathon_backend.py`).
- * Marked as `simulated` reference data around Perth CBD — swap for live
+ * Marked as `simulated` reference data around Perth CBD. Swap for live
  * supplier feeds before production ordering.
  */
 
@@ -44,7 +44,7 @@ export const VENDOR_DATA_STATUS = "simulated" as const;
 export const SHOPS: VendorShop[] = [
   {
     shopId: "S01",
-    shopName: "Pizza Shop A — St Georges CBD",
+    shopName: "St Georges Pizza Co.",
     address: "148 St Georges Terrace, Perth WA 6000",
     phone: "(08) 6142 8801",
     cutoffNote: "Order at least 3 hours before delivery",
@@ -58,7 +58,7 @@ export const SHOPS: VendorShop[] = [
   },
   {
     shopId: "S02",
-    shopName: "Pizza Shop B — Northbridge Kitchen",
+    shopName: "Northbridge Woodfire",
     address: "212 William Street, Northbridge WA 6003",
     phone: "(08) 6142 8802",
     cutoffNote: "Order at least 4 hours before delivery",
@@ -72,7 +72,7 @@ export const SHOPS: VendorShop[] = [
   },
   {
     shopId: "S03",
-    shopName: "Pizza Shop C — Mount Hawthorn Oven",
+    shopName: "Mt Hawthorn Bakehouse",
     address: "174 Scarborough Beach Road, Mount Hawthorn WA 6016",
     phone: "(08) 6142 8803",
     cutoffNote: "Order before 10:00 AM on event day",
@@ -86,7 +86,7 @@ export const SHOPS: VendorShop[] = [
   },
   {
     shopId: "S04",
-    shopName: "Pizza Shop D — South Perth Woodfire",
+    shopName: "South Perth Pizzeria",
     address: "35 Mends Street, South Perth WA 6151",
     phone: "(08) 6142 8804",
     cutoffNote: "Order at least 2 hours before delivery",
@@ -100,7 +100,7 @@ export const SHOPS: VendorShop[] = [
   },
   {
     shopId: "S05",
-    shopName: "Pizza Shop E — Morley Stonebake",
+    shopName: "Dianella Stone Oven",
     address: "98 Walter Road West, Dianella WA 6059",
     phone: "(08) 6142 8805",
     cutoffNote: "24-hour advance notice for bulk orders",
@@ -236,5 +236,5 @@ export const GUIDELINES: PortionGuideline[] = [
   { guidelineId: "G04", condition: "Other food available", slicesPerPerson: 2 },
 ];
 
-/** Perth CBD — used when the venue address cannot be geocoded. */
+/** Perth CBD, used when the venue address cannot be geocoded. */
 export const DEFAULT_VENUE = { latitude: -31.9523, longitude: 115.8613 };

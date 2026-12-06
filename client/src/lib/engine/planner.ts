@@ -122,7 +122,7 @@ export function checkAllergyWarning(
   if (sensitive.length === 0) return null;
 
   const summary = sensitive.map((d) => `${d.count} ${d.name}`).join(", ");
-  return `Allergy & cross-contact check required (${summary}): confirm separate prep surfaces, dedicated cutters, and sealed outer boxes with the vendor before payment.`;
+  return `Allergy check (${summary}): confirm separate prep surfaces, clean cutters, and sealed boxes with the shop before ordering.`;
 }
 
 function cheapestItem(
@@ -175,14 +175,14 @@ function evaluateShop(
     if (!veganItem) {
       hasAllDiets = false;
       warnings.push(
-        "No dedicated vegan pizza on menu — vegetarian Margherita substituted; confirm vegan cheese.",
+        "No dedicated vegan pizza on menu. Margherita substituted; confirm vegan cheese with the shop.",
       );
     }
     if (chosen) {
       orderLines.push({
         label: veganItem
           ? `${chosen.pizzaName} (Vegan)`
-          : `${chosen.pizzaName} (Vegan req — confirm cheese)`,
+          : `${chosen.pizzaName} (confirm vegan cheese)`,
         quantity: qty,
         unitPriceAud: chosen.price,
         totalAud: qty * chosen.price,
@@ -230,14 +230,14 @@ function evaluateShop(
     if (!shop.supportsHalal) {
       hasAllDiets = false;
       warnings.push(
-        "Halal meat certification unconfirmed — use vegetarian options or verify halal prep.",
+        "Halal meat is not confirmed at this shop. Vegetarian pizzas substituted; confirm prep before ordering.",
       );
     }
     if (chosen) {
       orderLines.push({
         label: shop.supportsHalal
           ? `${chosen.pizzaName} (Halal)`
-          : `${vegItem?.pizzaName ?? chosen.pizzaName} (Halal — veg safe)`,
+          : `${vegItem?.pizzaName ?? chosen.pizzaName} (Halal, vegetarian)`,
         quantity: qty,
         unitPriceAud: shop.supportsHalal
           ? chosen.price
@@ -300,7 +300,7 @@ function evaluateShop(
   }
 
   orderLines.push({
-    label: "Delivery & dietary carton labeling",
+    label: "Delivery and labelled boxes",
     quantity: 1,
     unitPriceAud: shop.deliveryFee,
     totalAud: shop.deliveryFee,
@@ -329,12 +329,12 @@ function evaluateShop(
     hasAllDiets &&
     req.veganGuests + req.glutenFreeGuests + req.halalGuests > 0
   ) {
-    whyParts.push("Covers active dietary needs in one order");
+    whyParts.push("Covers all dietary requests");
   } else {
-    whyParts.push(`Rated ${shop.rating.toFixed(1)}/5 near Perth CBD`);
+    whyParts.push(`Rated ${shop.rating.toFixed(1)}/5`);
   }
-  whyParts.push(`${distanceKm.toFixed(1)} km away (~${etaMinutes} min ETA)`);
-  whyParts.push(`$${shop.deliveryFee} flat delivery`);
+  whyParts.push(`${distanceKm.toFixed(1)} km (${etaMinutes} min est.)`);
+  whyParts.push(`$${shop.deliveryFee} delivery`);
 
   const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     `${shop.shopName} ${shop.address}`,
@@ -392,25 +392,25 @@ function parseFeedbackDirectives(
       )
     ) {
       priority = "cost";
-      appliedLabels.push("Prioritized lowest-cost vendor");
+      appliedLabels.push("Lowest cost first");
     } else if (
       /\b(?:fast|faster|quick|quicker|nearest|closest|eta|sooner)\b/.test(lower)
     ) {
       priority = "eta";
-      appliedLabels.push("Prioritized fastest delivery");
+      appliedLabels.push("Fastest delivery first");
     } else if (/\b(?:rating|quality|best rated|top rated)\b/.test(lower)) {
       priority = "rating";
-      appliedLabels.push("Prioritized highest-rated vendor");
+      appliedLabels.push("Highest rated first");
     }
 
     if (
       /\b(?:more food|extra|buffer|bigger|hungrier|more pizza)\b/.test(lower)
     ) {
       bufferMultiplier = Math.min(2.0, bufferMultiplier + 0.2);
-      appliedLabels.push("Added +20% portion buffer");
+      appliedLabels.push("+20% extra food");
     } else if (/\b(?:less food|fewer|smaller|lighter|reduce)\b/.test(lower)) {
       bufferMultiplier = Math.max(0.65, bufferMultiplier - 0.15);
-      appliedLabels.push("Reduced portion volume (-15%)");
+      appliedLabels.push("-15% less food");
     }
 
     const dietBoostRegex =
@@ -420,34 +420,41 @@ function parseFeedbackDirectives(
       const kind = m[2];
       if (kind.includes("vegan")) {
         extraDietGuests.vegan += amt;
-        appliedLabels.push(`+${amt} vegan guest allocation`);
+        appliedLabels.push(`+${amt} vegan`);
       } else if (kind.includes("vegetarian")) {
         extraDietGuests.vegetarian += amt;
-        appliedLabels.push(`+${amt} vegetarian guest allocation`);
+        appliedLabels.push(`+${amt} vegetarian`);
       } else if (kind.includes("gluten") || kind === "gf") {
         extraDietGuests.glutenFree += amt;
-        appliedLabels.push(`+${amt} GF guest allocation`);
+        appliedLabels.push(`+${amt} gluten-free`);
       } else if (kind.includes("halal")) {
         extraDietGuests.halal += amt;
-        appliedLabels.push(`+${amt} Halal guest allocation`);
+        appliedLabels.push(`+${amt} halal`);
       } else if (kind.includes("nut")) {
         extraDietGuests.nutFree += amt;
-        appliedLabels.push(`+${amt} Nut-Free guest allocation`);
+        appliedLabels.push(`+${amt} nut-free`);
       }
     }
 
     if (/\b(?:avoid|exclude|skip|remove|not|don'?t use)\b/.test(lower)) {
+      const shopLetters: Record<string, string> = {
+        S01: "shop a",
+        S02: "shop b",
+        S03: "shop c",
+        S04: "shop d",
+        S05: "shop e",
+      };
       for (const shop of SHOPS) {
         const shortName = shop.shopName.toLowerCase();
-        const letter = shop.shopId.replace("S0", "shop ").toLowerCase();
+        const letter = shopLetters[shop.shopId] ?? "";
         if (
-          lower.includes(letter) ||
+          (letter && lower.includes(letter)) ||
           shortName
-            .split(/[\s—-]+/)
+            .split(/[\s.]+/)
             .some((word) => word.length > 3 && lower.includes(word))
         ) {
           excludedShopIds.add(shop.shopId);
-          appliedLabels.push(`Excluded ${shop.shopName}`);
+          appliedLabels.push(`Skipped ${shop.shopName}`);
         }
       }
     }
@@ -575,8 +582,8 @@ export function runPlanningEngine(
       ? " (small group order)"
       : "";
   const budgetNote = budgetRealistic
-    ? `Budget of $${budget.toLocaleString()} covers ${req.idealPizzaCount} recommended pizzas${smallGroupNote} (${underBudgetCount} of ${evaluated.length} Perth vendors under ceiling).`
-    : `Not a realistic budget for ${payload.guestCount} guests (${req.idealPizzaCount} ideal pizzas start at $${cheapestCost}). For $${budget.toLocaleString()} you can buy about ${affordablePizzas} pizzas before delivery.`;
+    ? `$${budget.toLocaleString()} covers ${req.idealPizzaCount} pizzas${smallGroupNote} (${underBudgetCount} of ${evaluated.length} local shops fit your budget).`
+    : `Budget of $${budget.toLocaleString()} is below the lowest estimate ($${cheapestCost} for ${req.idealPizzaCount} pizzas). At this budget, you can order about ${affordablePizzas} pizzas before delivery.`;
 
   const optionA = byScore[0];
   const optionB =
@@ -622,9 +629,9 @@ export function runPlanningEngine(
 
   return {
     reply,
-    model: "Perth Dataset (Simulated)",
-    provider: "CaterWise Engine",
-    prompt: "Built-in deterministic planner",
+    model: "Sample Perth menus",
+    provider: "CaterWise",
+    prompt: "Local planner",
     createdAt: new Date().toISOString(),
     pizzaCount,
     idealPizzaCount: req.idealPizzaCount,
@@ -720,7 +727,7 @@ export function buildOrderBreakdown(
 
   if (deliveryFee > 0) {
     lines.push({
-      label: "Estimated Delivery & Labeling",
+      label: "Estimated delivery",
       quantity: 1,
       unitPriceAud: deliveryFee,
       totalAud: deliveryFee,
@@ -779,22 +786,24 @@ export function buildOrderScript(
     ? subtractMinutesFromTime(constraints.eventTime, 20)
     : "20 mins before service";
 
-  const orderSummary = lines
+  const orderLinesText = lines
     .filter((l) => !l.muted)
-    .map((l) => `${l.quantity}x ${l.label}`)
-    .join(", ");
+    .map((l) => `- ${l.quantity}x ${l.label}`)
+    .join("\n");
 
   const activeDietary = constraints.dietary.filter(
     (d) => d.active && d.count > 0,
   );
   const dietaryNote =
     activeDietary.length > 0
-      ? `\n\nCRITICAL: Please seal and clearly label dietary boxes (${activeDietary
+      ? `\n\nPlease seal and label the dietary boxes (${activeDietary
           .map((d) => `${d.count} ${d.name}`)
-          .join(", ")}) separately from standard pizzas to avoid cross-contact.`
+          .join(
+            ", ",
+          )}) separately from the standard pizzas to avoid cross-contact.`
       : "";
 
-  return `Hi ${vendor.name} team — we'd like to book a catering order for ${constraints.guestCount} guests at ${venue} on ${dateLabel}, arriving by ${arrivalLabel} (for ${serviceLabel} service).\n\nOrder: ${orderSummary}.${dietaryNote}`;
+  return `Hi ${vendor.name} team,\n\nWe would like to place a catering order for ${constraints.guestCount} guests at ${venue} on ${dateLabel}, arriving by ${arrivalLabel} (for ${serviceLabel} service).\n\nOrder:\n${orderLinesText}${dietaryNote}\n\nThanks!`;
 }
 
 export function buildTeamExportText(
@@ -812,21 +821,20 @@ export function buildTeamExportText(
     .join("\n");
 
   return [
-    `CaterWise Event Catering Plan`,
-    `=============================`,
+    `CaterWise order summary`,
     `Vendor: ${vendor.name}`,
     `Address: ${vendor.address || "See map link"}`,
     vendor.phone ? `Phone: ${vendor.phone}` : null,
     vendor.link ? `Link: ${vendor.link}` : null,
     `Venue: ${constraints.location || "TBD"}`,
     `Event: ${constraints.guestCount} guests · ${formatReadableDate(constraints.eventDate)} at ${formatReadableTime(constraints.eventTime)}`,
-    `Budget ceiling: ${constraints.budget > 0 ? `$${constraints.budget.toLocaleString()}` : "TBD"}`,
+    `Budget: ${constraints.budget > 0 ? `$${constraints.budget.toLocaleString()}` : "TBD"}`,
     ``,
-    `Order Breakdown:`,
+    `Order items:`,
     breakdown,
-    `Total Estimated Cost: $${totalCost.toFixed(2)}`,
+    `Estimated total: $${totalCost.toFixed(2)}`,
     ``,
-    `Order Script:`,
+    `Message:`,
     script,
   ]
     .filter((line) => line !== null)

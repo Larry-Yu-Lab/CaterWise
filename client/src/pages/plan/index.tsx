@@ -9,7 +9,6 @@ import {
   Minus,
   Plus,
   SlidersHorizontal,
-  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -143,12 +142,12 @@ export default function EventParametersPage() {
 
   const missingFields = useMemo(() => {
     const missing: string[] = [];
-    if (!guestValid) missing.push("Guest Count");
-    if (!budgetValid) missing.push("Budget");
-    if (!locationValid) missing.push("Venue");
-    if (dateMissing || dateInPast) missing.push("Valid Date");
-    if (timeMissing || timeInPast) missing.push("Future Time");
-    if (!dietaryValid) missing.push("Dietary Counts");
+    if (!guestValid) missing.push("guest count");
+    if (!budgetValid) missing.push("budget");
+    if (!locationValid) missing.push("venue");
+    if (dateMissing || dateInPast) missing.push("valid date");
+    if (timeMissing || timeInPast) missing.push("future time");
+    if (!dietaryValid) missing.push("dietary counts");
     return missing;
   }, [
     guestValid,
@@ -196,10 +195,10 @@ export default function EventParametersPage() {
       const payload = proceedWithConstraints();
       const result = aiConnected
         ? await callAiAgent({
-            settings: aiSettings,
-            context: payload,
-            prompt: PROCEED_AGENT_PROMPT,
-          })
+          settings: aiSettings,
+          context: payload,
+          prompt: PROCEED_AGENT_PROMPT,
+        })
         : await callPlanningEngine(payload);
       if (!result.ok) {
         setAgentError(result.error);
@@ -229,18 +228,18 @@ export default function EventParametersPage() {
       const history = aiAgentReply?.feedbackHistory ?? [];
       const result = aiConnected
         ? await callAiAgent({
-            settings: aiSettings,
-            context: payload,
-            prompt: PROCEED_AGENT_PROMPT,
-            feedback,
-            feedbackHistory: history,
-            previousReply: aiAgentReply,
-          })
+          settings: aiSettings,
+          context: payload,
+          prompt: PROCEED_AGENT_PROMPT,
+          feedback,
+          feedbackHistory: history,
+          previousReply: aiAgentReply,
+        })
         : await callPlanningEngine(payload, {
-            feedback,
-            feedbackHistory: history,
-            previousReply: aiAgentReply,
-          });
+          feedback,
+          feedbackHistory: history,
+          previousReply: aiAgentReply,
+        });
       if (!result.ok) {
         setAgentError(result.error);
         return;
@@ -329,11 +328,11 @@ export default function EventParametersPage() {
           dietary: nextDietary,
         };
         const missing: string[] = [];
-        if (merged.guestCount < 1) missing.push("Guest Count (1+)");
-        if (merged.budget <= 0) missing.push("Budget Ceiling");
-        if (!merged.location.trim()) missing.push("Venue Address");
-        if (!merged.eventDate.trim()) missing.push("Event Date");
-        if (!merged.eventTime.trim()) missing.push("Serving Time");
+        if (merged.guestCount < 1) missing.push("guest count (1+)");
+        if (merged.budget <= 0) missing.push("budget");
+        if (!merged.location.trim()) missing.push("venue address");
+        if (!merged.eventDate.trim()) missing.push("event date");
+        if (!merged.eventTime.trim()) missing.push("serving time");
         mergedMissing = missing;
         return merged;
       });
@@ -350,7 +349,7 @@ export default function EventParametersPage() {
     if (uniqueLabels.length > 0) {
       setFileParseNotice({
         tone: "success",
-        text: `Translated ${results.map((r) => r.sourceName).join(", ")} into event constraints:`,
+        text: `Filled from ${results.map((r) => r.sourceName).join(", ")}:`,
         labels: uniqueLabels,
         missing: mergedMissing,
       });
@@ -504,7 +503,7 @@ export default function EventParametersPage() {
   return (
     <>
       <Head>
-        <title>Event Parameters — CaterWise</title>
+        <title>Event details | CaterWise</title>
       </Head>
       <PlanningShell step={1}>
         <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-10 sm:px-8">
@@ -512,19 +511,14 @@ export default function EventParametersPage() {
             <div className="flex flex-col gap-6">
               {/* Import dropzone */}
               <section className="border-border-subtle bg-card-bg flex flex-col gap-3.5 rounded-md border p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Upload
-                      className="text-forest-emerald h-5 w-5"
-                      aria-hidden
-                    />
-                    <h2 className="font-title text-title-md text-slate-ink">
-                      Import Event Brief or Guest Sheet
-                    </h2>
-                  </div>
-                  <span className="border-border-subtle bg-light-surface-container-low font-label text-label-sm text-slate-muted rounded-full border px-2.5 py-0.5">
-                    Optional • Auto-fills fields
-                  </span>
+                <div className="flex items-center gap-2">
+                  <Upload
+                    className="text-slate-muted h-4 w-4"
+                    aria-hidden
+                  />
+                  <h2 className="font-title text-title-md text-slate-ink">
+                    Import a brief or guest list
+                  </h2>
                 </div>
 
                 <div
@@ -558,11 +552,11 @@ export default function EventParametersPage() {
                     </span>
                     <div className="flex flex-col gap-0.5">
                       <span className="font-label text-label-md text-slate-ink">
-                        Drop an Excel sheet, Word / Google Doc export, or PDF
+                        Drop a spreadsheet, document, or PDF here
                       </span>
                       <span className="font-body text-body-sm text-slate-muted">
                         Supports .xlsx, .csv, .docx, .odt, .rtf, .html, .pdf,
-                        and .txt — auto-fills all constraints
+                        and .txt
                       </span>
                     </div>
                   </div>
@@ -589,7 +583,7 @@ export default function EventParametersPage() {
                       className="text-slate-muted h-4 w-4"
                       aria-hidden
                     />
-                    Select Files
+                    Choose files
                   </button>
                 </div>
 
@@ -601,7 +595,7 @@ export default function EventParametersPage() {
                   >
                     {showPasteImport
                       ? "Hide paste box"
-                      : "Or paste a Google Doc / Sheet link or brief text"}
+                      : "Paste a Google Doc/Sheet link or brief text"}
                   </button>
                 </div>
 
@@ -611,7 +605,7 @@ export default function EventParametersPage() {
                       rows={3}
                       value={pasteInput}
                       onChange={(e) => setPasteInput(e.target.value)}
-                      placeholder="Paste a public https://docs.google.com/... link or event brief (e.g. '75 guests, $1,200 budget, Bloom WA Perth, Nov 14 at 12:30 PM, 6 GF, 4 Vegan, 8 Halal')…"
+                      placeholder="Paste a public https://docs.google.com/... link or event brief (e.g. '75 guests, $1,200 budget, Bloom WA Perth, Nov 14 at 12:30 PM, 6 GF, 4 Vegan, 8 Halal')"
                       className="border-border-subtle bg-card-bg font-body text-body-sm text-slate-ink placeholder:text-slate-muted focus:border-forest-emerald focus:ring-forest-emerald w-full rounded border px-3 py-2 focus:ring-1 focus:outline-none"
                     />
                     <div className="flex items-center justify-end gap-2">
@@ -621,15 +615,15 @@ export default function EventParametersPage() {
                         onClick={() => void importFromPaste()}
                         className="bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-on-primary-soft inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 transition-colors disabled:opacity-50"
                       >
-                        Extract Constraints
+                        Fill fields
                       </button>
                     </div>
                   </div>
                 )}
 
                 {parsingFiles && (
-                  <p className="font-body text-body-sm text-slate-muted animate-pulse">
-                    Translating document into event constraints…
+                  <p className="font-body text-body-sm text-slate-muted">
+                    Reading file...
                   </p>
                 )}
 
@@ -638,7 +632,7 @@ export default function EventParametersPage() {
                     className={cn(
                       "flex flex-col gap-2.5 rounded border px-3.5 py-3",
                       fileParseNotice.tone === "success"
-                        ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
+                        ? "bg-primary-soft border-forest-emerald/40 text-on-primary-soft"
                         : fileParseNotice.tone === "error"
                           ? "bg-error-soft border-error/30 text-on-error-soft"
                           : "bg-warning-soft border-warning-border text-on-warning-soft",
@@ -653,7 +647,7 @@ export default function EventParametersPage() {
                           {fileParseNotice.labels.map((label) => (
                             <span
                               key={label}
-                              className="bg-card-bg/90 border-forest-emerald/40 font-label text-label-sm text-slate-ink rounded-full border px-2.5 py-0.5 tabular-nums"
+                              className="bg-card-bg/90 border-border-subtle font-label text-label-sm text-slate-ink rounded border px-2 py-0.5 tabular-nums"
                             >
                               {label}
                             </span>
@@ -676,8 +670,8 @@ export default function EventParametersPage() {
                           className="bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                         >
                           {agentLoading
-                            ? "Generating plan…"
-                            : "Proceed to Vendor Comparison"}
+                            ? "Calculating..."
+                            : "Compare vendors"}
                           <ArrowRight className="h-4 w-4" aria-hidden />
                         </button>
                       </div>
@@ -690,7 +684,7 @@ export default function EventParametersPage() {
                     {draft.uploadedFiles.map((name) => (
                       <span
                         key={name}
-                        className="bg-primary-soft border-forest-emerald text-on-primary-soft font-label text-label-sm inline-flex items-center gap-2 rounded-full border py-1.5 pr-2 pl-3"
+                        className="bg-light-surface-container-low border-border-subtle text-slate-ink font-label text-label-sm inline-flex items-center gap-2 rounded border py-1 pr-2 pl-2.5"
                       >
                         <CheckCircle2
                           className="text-forest-emerald h-3.5 w-3.5"
@@ -708,7 +702,7 @@ export default function EventParametersPage() {
                               ),
                             }))
                           }
-                          className="hover:bg-card-bg inline-flex h-4 w-4 items-center justify-center rounded-full"
+                          className="hover:bg-card-bg inline-flex h-4 w-4 items-center justify-center rounded"
                         >
                           <X className="h-3 w-3" aria-hidden />
                         </button>
@@ -718,12 +712,12 @@ export default function EventParametersPage() {
                 )}
               </section>
 
-              {/* Constraints form */}
+              {/* Event details form */}
               <article className="border-border-subtle bg-card-bg flex flex-col gap-6 rounded-md border p-6 sm:p-8">
                 <header className="border-border-subtle flex flex-col gap-1.5 border-b pb-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <h1 className="font-headline text-headline-lg text-slate-ink text-balance">
-                      Set Your Hard Constraints
+                      Event details
                     </h1>
                     <button
                       type="button"
@@ -743,11 +737,8 @@ export default function EventParametersPage() {
                     </button>
                   </div>
                   <p className="font-body text-body-md text-slate-muted">
-                    Enter your core details below, then click{" "}
-                    <strong className="font-label text-slate-ink">
-                      Generate Plan &amp; Proceed
-                    </strong>{" "}
-                    to calculate portions and rank local vendors.
+                    Fill in the details below, then click Calculate order to get
+                    quantities and local shop estimates.
                   </p>
                 </header>
 
@@ -761,24 +752,13 @@ export default function EventParametersPage() {
                     <div className="flex flex-col gap-1.5">
                       <label className="flex items-center justify-between gap-2">
                         <span className="font-label text-label-md text-slate-ink">
-                          Guest Count
+                          Guest count
                         </span>
-                        <div className="flex items-center gap-1.5">
-                          {isSmallGroup && (
-                            <span className="font-label text-label-sm rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-800">
-                              Small group (&lt;10)
-                            </span>
-                          )}
-                          {guestValid && (
-                            <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
-                              <CheckCircle2
-                                className="text-forest-emerald h-3.5 w-3.5"
-                                aria-hidden
-                              />
-                              Valid
-                            </span>
-                          )}
-                        </div>
+                        {isSmallGroup && (
+                          <span className="font-label text-label-sm rounded border border-sky-200 bg-sky-50/70 px-2 py-0.5 text-sky-900">
+                            Small group (&lt;10)
+                          </span>
+                        )}
                       </label>
                       <div className="border-border-subtle focus-within:border-forest-emerald focus-within:ring-forest-emerald bg-card-bg flex items-center rounded border transition-colors focus-within:ring-1">
                         <button
@@ -822,14 +802,14 @@ export default function EventParametersPage() {
                         </button>
                       </div>
                       <span className="font-body text-body-sm text-slate-muted">
-                        Supports small groups (1–9) up to 5,000 guests.
+                        1 to 5,000 guests
                       </span>
                       {!guestValid && (
                         <span
                           role="alert"
                           className="font-body text-body-sm text-error"
                         >
-                          Enter at least 1 guest to calculate portions.
+                          Enter at least 1 guest.
                         </span>
                       )}
                     </div>
@@ -838,17 +818,8 @@ export default function EventParametersPage() {
                     <div className="flex flex-col gap-1.5">
                       <label className="flex items-center justify-between">
                         <span className="font-label text-label-md text-slate-ink">
-                          Total Budget Ceiling
+                          Budget
                         </span>
-                        {budgetValid && (
-                          <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
-                            <CheckCircle2
-                              className="text-forest-emerald h-3.5 w-3.5"
-                              aria-hidden
-                            />
-                            Valid
-                          </span>
-                        )}
                       </label>
                       <div
                         className={cn(
@@ -883,14 +854,14 @@ export default function EventParametersPage() {
                         />
                       </div>
                       <span className="font-body text-body-sm text-slate-muted">
-                        Includes food, packaging, and local delivery fees.
+                        Total ceiling including delivery
                       </span>
                       {!budgetValid && (
                         <span
                           role="alert"
                           className="font-body text-body-sm text-error"
                         >
-                          Enter a total budget ceiling to filter vendors.
+                          Enter a budget amount.
                         </span>
                       )}
                     </div>
@@ -901,17 +872,8 @@ export default function EventParametersPage() {
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-label text-label-md text-slate-ink">
-                          Event Location / Venue Address
+                          Venue address
                         </span>
-                        {locationValid && (
-                          <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
-                            <CheckCircle2
-                              className="text-forest-emerald h-3.5 w-3.5"
-                              aria-hidden
-                            />
-                            Valid
-                          </span>
-                        )}
                       </div>
                       <AusAddressInput
                         value={draft.location}
@@ -923,15 +885,14 @@ export default function EventParametersPage() {
                         }
                       />
                       <span className="font-body text-body-sm text-slate-muted">
-                        Type an Australian address or click View on map to pin
-                        your venue.
+                        Australian address, or click View on map
                       </span>
                       {!locationValid && (
                         <span
                           role="alert"
                           className="font-body text-body-sm text-error"
                         >
-                          Enter a venue address to check local logistics.
+                          Enter a venue address.
                         </span>
                       )}
                     </div>
@@ -940,17 +901,8 @@ export default function EventParametersPage() {
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-label text-label-md text-slate-ink">
-                          Event Date & Serving Time
+                          Date and serving time
                         </span>
-                        {datetimeValid && (
-                          <span className="font-label text-label-sm text-on-primary-soft inline-flex items-center gap-1">
-                            <CheckCircle2
-                              className="text-forest-emerald h-3.5 w-3.5"
-                              aria-hidden
-                            />
-                            Valid
-                          </span>
-                        )}
                       </div>
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="relative flex items-center">
@@ -1001,8 +953,7 @@ export default function EventParametersPage() {
                         </div>
                       </div>
                       <span className="font-body text-body-sm text-slate-muted">
-                        30-minute arrival buffer included. Past dates &amp;
-                        times are blocked.
+                        Past dates and times cannot be selected
                       </span>
                       {dateMissing && (
                         <span
@@ -1044,12 +995,12 @@ export default function EventParametersPage() {
                   <div className="border-border-subtle flex flex-col gap-2.5 border-t pt-2">
                     <div className="flex items-center justify-between">
                       <span className="font-label text-label-md text-slate-ink">
-                        Dietary Requirements
+                        Dietary needs
                       </span>
                       <span className="font-body text-body-sm text-slate-muted tabular-nums">
-                        {dietaryTotal} tagged guests across{" "}
-                        {activeDietary.length} requirement
-                        {activeDietary.length === 1 ? "" : "s"}
+                        {activeDietary.length > 0
+                          ? `${dietaryTotal} of ${draft.guestCount} guests`
+                          : "Optional"}
                       </span>
                     </div>
 
@@ -1064,7 +1015,7 @@ export default function EventParametersPage() {
                             aria-pressed={tag.active}
                             onClick={() => toggleDietary(tag.id)}
                             className={cn(
-                              "font-label text-label-md focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none",
+                              "font-label text-label-md focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none",
                               tag.active
                                 ? "bg-primary-soft border-forest-emerald text-on-primary-soft border"
                                 : "bg-card-bg border-border-subtle text-slate-ink hover:bg-light-surface-container-low border",
@@ -1108,10 +1059,10 @@ export default function EventParametersPage() {
                       <button
                         type="button"
                         onClick={() => setShowCustomDietary((v) => !v)}
-                        className="bg-card-bg border-border-strong font-label text-label-md text-slate-muted hover:text-slate-ink hover:border-slate-ink focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded-full border border-dashed px-3.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        className="bg-card-bg border-border-strong font-label text-label-md text-slate-muted hover:text-slate-ink hover:border-slate-ink focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded border border-dashed px-3.5 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                       >
                         <Plus className="h-4 w-4" aria-hidden />
-                        Add Dietary
+                        Add other
                       </button>
                     </div>
 
@@ -1192,11 +1143,11 @@ export default function EventParametersPage() {
                 <summary className="hover:bg-light-surface-container-low focus-visible:ring-forest-emerald flex cursor-pointer list-none items-center justify-between rounded-md px-6 py-4 transition-colors select-none focus-visible:ring-2 focus-visible:outline-none">
                   <div className="flex items-center gap-2.5">
                     <SlidersHorizontal
-                      className="text-slate-muted h-5 w-5"
+                      className="text-slate-muted h-4 w-4"
                       aria-hidden
                     />
                     <span className="font-title text-title-md text-slate-ink">
-                      Optional Context (Improves Portion Accuracy)
+                      More details (optional)
                     </span>
                   </div>
                   <span className="text-slate-muted transition-transform group-open:rotate-180">
@@ -1206,7 +1157,7 @@ export default function EventParametersPage() {
                 <div className="border-border-subtle grid grid-cols-1 items-end gap-5 border-t px-6 pt-4 pb-6 md:grid-cols-3">
                   <label className="flex flex-col gap-1.5">
                     <span className="font-label text-label-sm text-slate-muted">
-                      Age Group
+                      Group type
                     </span>
                     <select
                       value={draft.ageFactor}
@@ -1226,7 +1177,7 @@ export default function EventParametersPage() {
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between">
                       <span className="font-label text-label-sm text-slate-muted">
-                        Gender Ratio
+                        Gender split
                       </span>
                       <span className="font-label text-label-sm text-slate-ink tabular-nums">
                         {draft.genderMalePct}% M / {100 - draft.genderMalePct}%
@@ -1250,7 +1201,7 @@ export default function EventParametersPage() {
 
                   <label className="flex flex-col gap-1.5">
                     <span className="font-label text-label-sm text-slate-muted">
-                      Event Duration
+                      Event length
                     </span>
                     <select
                       value={draft.durationFactor}
@@ -1271,12 +1222,12 @@ export default function EventParametersPage() {
                 </div>
               </details>
 
-              {/* Clear bottom-of-form CTA so users know to click Proceed */}
+              {/* Bottom-of-form CTA so users know to proceed */}
               <div
                 className={cn(
                   "flex flex-wrap items-center justify-between gap-3 rounded-md border px-5 py-4",
                   formValid
-                    ? "bg-primary-soft border-forest-emerald"
+                    ? "bg-primary-soft border-forest-emerald/40"
                     : "bg-card-bg border-border-subtle",
                 )}
               >
@@ -1284,14 +1235,16 @@ export default function EventParametersPage() {
                   <span className="font-title text-title-md text-slate-ink">
                     {formValid
                       ? constraintsDirty
-                        ? "Constraints updated — refresh your plan"
-                        : "Ready! Click Generate Plan & Proceed"
-                      : "Next: Complete constraints to proceed"}
+                        ? "Details updated"
+                        : "Ready to calculate"
+                      : "Complete required fields"}
                   </span>
                   <span className="font-body text-body-sm text-slate-muted">
                     {formValid
-                      ? "Generates your portion list and compares Perth vendors."
-                      : `Missing: ${missingFields.join(", ")}`}
+                      ? constraintsDirty
+                        ? "Recalculate to update quantities and shop estimates."
+                        : "Click Calculate order to build your order list and compare shops."
+                      : `Still needed: ${missingFields.join(", ")}`}
                   </span>
                 </div>
                 <button
@@ -1306,30 +1259,30 @@ export default function EventParametersPage() {
                   )}
                 >
                   {agentLoading
-                    ? "Generating…"
+                    ? "Calculating..."
                     : constraintsDirty
-                      ? "Update Plan & Proceed"
-                      : "Generate Plan & Proceed"}
+                      ? "Update order"
+                      : "Calculate order"}
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </button>
               </div>
             </div>
 
-            {/* Live sanity check */}
+            {/* Estimate sidebar */}
             <aside className="lg:sticky lg:top-24">
               <article className="border-border-subtle bg-card-bg flex flex-col gap-5 rounded-md border p-6">
                 <header className="border-border-subtle flex items-center justify-between border-b pb-4">
                   <div className="flex flex-col gap-0.5">
                     <h2 className="font-headline text-headline-md text-slate-ink">
-                      Live Sanity Check
+                      Estimate
                     </h2>
                     <p className="font-body text-body-sm text-slate-muted">
-                      Real-time portion & budget baseline
+                      Updates as you edit
                     </p>
                   </div>
                   <span
                     className={cn(
-                      "font-label text-label-sm inline-flex items-center gap-1 rounded-full px-2.5 py-1",
+                      "font-label text-label-sm inline-flex items-center gap-1.5 rounded px-2.5 py-1",
                       formValid
                         ? "bg-primary-soft text-on-primary-soft"
                         : "bg-warning-soft text-on-warning-soft",
@@ -1346,39 +1299,59 @@ export default function EventParametersPage() {
                   </span>
                 </header>
 
-                <div className="flex flex-col gap-4">
-                  <div className="bg-canvas-bg border-border-subtle flex flex-col gap-1 rounded border p-4">
-                    <span className="font-label text-label-sm text-slate-muted">
-                      Estimated Cost Per Head
-                    </span>
-                    <div className="flex items-baseline justify-between gap-2">
+                <dl className="divide-border-subtle flex flex-col divide-y">
+                  <div className="flex flex-col gap-1 pb-3">
+                    <dt className="font-label text-label-sm text-slate-muted">
+                      Cost per guest
+                    </dt>
+                    <dd className="flex items-baseline justify-between gap-2">
                       <span className="font-headline text-headline-lg text-slate-ink tabular-nums">
                         {draft.guestCount > 0 && draft.budget > 0
-                          ? `$${costPerHead.toFixed(2)}/guest`
-                          : "—"}
+                          ? `$${costPerHead.toFixed(2)}`
+                          : "n/a"}
                       </span>
                       <span className="font-body text-body-sm text-slate-muted tabular-nums">
                         {draft.guestCount > 0 && draft.budget > 0
-                          ? `$${draft.budget.toLocaleString()} ÷ ${draft.guestCount}`
-                          : "Incomplete constraints"}
+                          ? `$${draft.budget.toLocaleString()} / ${draft.guestCount}`
+                          : "Enter guests and budget"}
                       </span>
-                    </div>
+                    </dd>
                   </div>
 
-                  <div className="bg-canvas-bg border-border-subtle flex flex-col gap-1 rounded border p-4">
-                    <span className="font-label text-label-sm text-slate-muted">
-                      Recommended Total Food Volume
-                    </span>
-                    <span className="font-title text-title-md text-slate-ink tabular-nums">
+                  <div className="flex flex-col gap-1 py-3">
+                    <dt className="font-label text-label-sm text-slate-muted">
+                      Estimated portions
+                    </dt>
+                    <dd className="font-title text-title-md text-slate-ink tabular-nums">
                       {foodVolume != null
-                        ? `~${foodVolume} portions + 15% buffer`
-                        : "—"}
-                    </span>
-                    <span className="font-body text-body-sm text-slate-muted">
-                      Calibrated for {ageLabel} · {durationLabel}
-                    </span>
+                        ? `~${foodVolume} portions (+15% buffer)`
+                        : "n/a"}
+                    </dd>
+                    <dd className="font-body text-body-sm text-slate-muted">
+                      {ageLabel}, {durationLabel}
+                    </dd>
                   </div>
-                </div>
+
+                  <div className="flex items-center justify-between gap-2 py-3">
+                    <dt className="font-body text-body-sm text-slate-muted">
+                      Venue and time
+                    </dt>
+                    <dd className="font-label text-label-sm text-slate-ink text-right tabular-nums">
+                      {draft.location || "Not set"} ·{" "}
+                      {formatDisplayDate(draft.eventDate)},{" "}
+                      {formatDisplayTime(draft.eventTime)}
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-3">
+                    <dt className="font-body text-body-sm text-slate-muted">
+                      Dietary
+                    </dt>
+                    <dd className="font-label text-label-sm text-slate-ink tabular-nums">
+                      {dietaryTotal} guests ({activeDietary.length} types)
+                    </dd>
+                  </div>
+                </dl>
 
                 {showBudgetWarning && (
                   <div className="bg-warning-soft border-warning-border flex items-start gap-2.5 rounded border p-3.5">
@@ -1387,51 +1360,22 @@ export default function EventParametersPage() {
                       aria-hidden
                     />
                     <p className="font-body text-body-sm text-on-warning-soft">
-                      Per-head budget below $14.00 may restrict hot-tray
-                      delivery options.
+                      Per-guest budget under $14.00 may limit delivery options.
                     </p>
                   </div>
                 )}
 
-                <div className="border-border-subtle flex flex-col gap-2.5 border-t pt-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-body text-body-sm text-slate-muted">
-                      Venue & Serving
-                    </span>
-                    <span className="font-label text-label-sm text-slate-ink text-right tabular-nums">
-                      {draft.location || "No venue"} ·{" "}
-                      {formatDisplayDate(draft.eventDate)},{" "}
-                      {formatDisplayTime(draft.eventTime)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-body text-body-sm text-slate-muted">
-                      Dietary Allocations
-                    </span>
-                    <span className="font-label text-label-sm text-slate-ink tabular-nums">
-                      {dietaryTotal} tagged ({activeDietary.length} diet
-                      {activeDietary.length === 1 ? "" : "s"})
-                    </span>
-                  </div>
-                </div>
-
-                <footer className="flex flex-col gap-2.5 pt-2">
+                <footer className="flex flex-col gap-2.5 pt-1">
                   {!formValid ? (
                     <div className="bg-warning-soft border-warning-border text-on-warning-soft rounded border px-3 py-2">
                       <span className="font-label text-label-sm">
-                        Missing: {missingFields.join(" · ")}
+                        Missing: {missingFields.join(", ")}
                       </span>
                     </div>
                   ) : constraintsDirty ? (
                     <div className="bg-warning-soft border-warning-border text-on-warning-soft rounded border px-3 py-2">
                       <span className="font-label text-label-sm">
-                        Constraints changed — click below to update your plan.
-                      </span>
-                    </div>
-                  ) : !aiAgentReply ? (
-                    <div className="bg-primary-soft border-forest-emerald text-on-primary-soft rounded border px-3 py-2">
-                      <span className="font-label text-label-sm">
-                        Step 1 ready — click Generate Plan &amp; Proceed below.
+                        Details changed. Click Update order to refresh.
                       </span>
                     </div>
                   ) : null}
@@ -1448,14 +1392,12 @@ export default function EventParametersPage() {
                     )}
                   >
                     {agentLoading
-                      ? aiConnected
-                        ? "Asking AI…"
-                        : "Finding Vendors…"
+                      ? "Calculating..."
                       : constraintsDirty
-                        ? "Update Plan & Proceed"
-                        : "Generate Plan & Proceed"}
+                        ? "Update order"
+                        : "Calculate order"}
                     {!agentLoading && (
-                      <Sparkles className="h-5 w-5" aria-hidden />
+                      <ArrowRight className="h-4 w-4" aria-hidden />
                     )}
                   </button>
                   {agentError && (
@@ -1465,15 +1407,15 @@ export default function EventParametersPage() {
                   )}
                   <p className="font-body text-body-sm text-slate-muted text-center">
                     {aiConnected ? (
-                      `AI: ${aiSettings.provider} · ${aiSettings.model}`
+                      `${aiSettings.provider} · ${aiSettings.model}`
                     ) : (
                       <>
-                        Using built-in engine ·{" "}
+                        Local planner ·{" "}
                         <Link
                           href="/settings/ai"
                           className="font-label text-label-sm text-light-primary underline underline-offset-2"
                         >
-                          Setup AI
+                          AI settings
                         </Link>
                       </>
                     )}
@@ -1481,13 +1423,13 @@ export default function EventParametersPage() {
 
                   <div
                     ref={agentPanelRef}
-                    className="border-border-subtle bg-canvas-bg mt-1 flex min-h-[140px] flex-col gap-3 rounded-md border p-4"
+                    className="border-border-subtle bg-canvas-bg mt-1 flex min-h-[140px] flex-col gap-3 rounded border p-4"
                     aria-live="polite"
                     aria-busy={agentLoading}
                   >
                     {agentLoading && !aiAgentReply ? (
-                      <p className="font-body text-body-sm text-slate-muted animate-pulse">
-                        Calculating portions and matching nearby vendors…
+                      <p className="font-body text-body-sm text-slate-muted">
+                        Calculating quantities and checking local shops...
                       </p>
                     ) : aiAgentReply ? (
                       <AiSummaryPanel
@@ -1502,25 +1444,15 @@ export default function EventParametersPage() {
                       />
                     ) : (
                       <div className="flex flex-col gap-2">
-                        <span className="font-title text-title-md text-slate-ink inline-flex items-center gap-1.5">
-                          <Sparkles
-                            className="text-forest-emerald h-4 w-4"
-                            aria-hidden
-                          />
-                          AI Plan Summary
+                        <span className="font-title text-title-md text-slate-ink">
+                          Order plan
                         </span>
                         <ul className="font-body text-body-sm text-slate-muted flex flex-col gap-1">
-                          <li>1. Fill constraints or drop an event file.</li>
+                          <li>1. Enter your event details or drop a brief.</li>
+                          <li>2. Click Calculate order above.</li>
                           <li>
-                            2. Click{" "}
-                            <strong className="font-label text-slate-ink">
-                              Generate Plan &amp; Proceed
-                            </strong>{" "}
-                            above.
-                          </li>
-                          <li>
-                            3. Review your order list, refine via feedback, or
-                            view full screen.
+                            3. Review the itemised list, adjust with feedback,
+                            or expand to full screen.
                           </li>
                         </ul>
                       </div>
