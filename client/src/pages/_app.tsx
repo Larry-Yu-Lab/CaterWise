@@ -1,7 +1,6 @@
 import "@/styles/globals.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { AppProps } from "next/app";
 
 import { AiSettingsProvider } from "@/context/AiSettingsContext";
@@ -15,7 +14,6 @@ export default function App({ Component, pageProps }: AppProps) {
       <QueryClientProvider client={queryClient}>
         <AiSettingsProvider>
           <PlanningProvider>
-            <ReactQueryDevtools initialIsOpen={false} />
             <Component {...pageProps} />
           </PlanningProvider>
         </AiSettingsProvider>
