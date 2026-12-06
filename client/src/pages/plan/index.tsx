@@ -77,9 +77,13 @@ export default function EventParametersPage() {
   const [customCount, setCustomCount] = useState(1);
   const [dragActive, setDragActive] = useState(false);
   const [parsingFiles, setParsingFiles] = useState(false);
+  const [showPasteImport, setShowPasteImport] = useState(false);
+  const [pasteInput, setPasteInput] = useState("");
   const [fileParseNotice, setFileParseNotice] = useState<{
-    tone: "success" | "info";
+    tone: "success" | "info" | "error";
     text: string;
+    labels?: string[];
+    missing?: string[];
   } | null>(null);
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
@@ -114,7 +118,7 @@ export default function EventParametersPage() {
     guestValid && budgetValid && locationValid && datetimeValid && dietaryValid;
   const canProceed = formValid && !agentLoading;
 
-  async function onProceed() {
+  async function onProceed(navigateToCompare = false) {
     if (!canProceed) return;
     setAgentError(null);
     setAiAgentReply(null);
@@ -139,6 +143,9 @@ export default function EventParametersPage() {
         return;
       }
       setAiAgentReply(result.reply);
+      if (navigateToCompare) {
+        void router.push("/plan/compare");
+      }
     } catch (err) {
       setAgentError(
         err instanceof Error
@@ -176,6 +183,84 @@ export default function EventParametersPage() {
     });
   }, [draft.guestCount, setDraft]);
 
+  function applyParsedResult(
+    results: { sourceName: string; data: ParsedFileResult }[],
+    fallbackNote: string | null,
+  ) {
+    const collectedLabels: string[] = [];
+    const summaries: string[] = [];
+    let mergedMissing: string[] = [];
+
+    for (const { sourceName, data } of results) {
+      if (data.summary) summaries.push(`${sourceName}: ${data.summary}`);
+      const ext = data.extracted;
+      if (Object.keys(ext).length === 0) continue;
+
+      collectedLabels.push(...data.extractedLabels);
+      setDraft((prev) => {
+        const nextGuestCount = ext.guestCount ?? prev.guestCount;
+        const nextDietary = prev.dietary.map((d) => ({ ...d }));
+        if (ext.dietary && ext.dietary.length > 0) {
+          for (const incoming of ext.dietary) {
+            if (!incoming.active || incoming.count <= 0) continue;
+            const match = nextDietary.find(
+              (d) => d.name.toLowerCase() === incoming.name.toLowerCase(),
+            );
+            const cappedCount = Math.min(incoming.count, nextGuestCount);
+            if (match) {
+              match.active = true;
+              match.count = cappedCount;
+            } else {
+              nextDietary.push({
+                ...incoming,
+                count: cappedCount,
+              });
+            }
+          }
+        }
+        const merged = {
+          ...prev,
+          guestCount: nextGuestCount,
+          budget: ext.budget ?? prev.budget,
+          location: ext.location ?? prev.location,
+          eventDate: ext.eventDate ?? prev.eventDate,
+          eventTime: ext.eventTime ?? prev.eventTime,
+          ageFactor: ext.ageFactor ?? prev.ageFactor,
+          durationFactor: ext.durationFactor ?? prev.durationFactor,
+          genderMalePct: ext.genderMalePct ?? prev.genderMalePct,
+          dietary: nextDietary,
+        };
+        const missing: string[] = [];
+        if (merged.guestCount < 10) missing.push("Guest Count (10+)");
+        if (merged.budget <= 0) missing.push("Budget Ceiling");
+        if (!merged.location.trim()) missing.push("Venue Address");
+        if (!merged.eventDate.trim()) missing.push("Event Date");
+        if (!merged.eventTime.trim()) missing.push("Serving Time");
+        mergedMissing = missing;
+        return merged;
+      });
+    }
+
+    if (summaries.length > 0) {
+      setDraft((prev) => ({
+        ...prev,
+        uploadedFileSummary: summaries.join("\n").slice(0, 1200),
+      }));
+    }
+
+    const uniqueLabels = Array.from(new Set(collectedLabels));
+    if (uniqueLabels.length > 0) {
+      setFileParseNotice({
+        tone: "success",
+        text: `Translated ${results.map((r) => r.sourceName).join(", ")} into event constraints:`,
+        labels: uniqueLabels,
+        missing: mergedMissing,
+      });
+    } else if (fallbackNote) {
+      setFileParseNotice({ tone: "info", text: fallbackNote });
+    }
+  }
+
   async function addFiles(fileList: FileList | null) {
     if (!fileList?.length) return;
     const files = Array.from(fileList);
@@ -189,8 +274,7 @@ export default function EventParametersPage() {
     setFileParseNotice(null);
 
     try {
-      const collectedLabels: string[] = [];
-      const summaries: string[] = [];
+      const parsedItems: { sourceName: string; data: ParsedFileResult }[] = [];
       let fallbackNote: string | null = null;
 
       for (const file of files) {
@@ -209,67 +293,58 @@ export default function EventParametersPage() {
         });
         const data = (await res.json()) as
           ParsedFileResult | { ok: false; error: string };
-        if (!data.ok) continue;
-
-        if (data.summary) summaries.push(`${file.name}: ${data.summary}`);
-        if (data.note) fallbackNote = data.note;
-
-        const ext = data.extracted;
-        if (Object.keys(ext).length > 0) {
-          collectedLabels.push(...data.extractedLabels);
-          setDraft((prev) => {
-            const nextGuestCount = ext.guestCount ?? prev.guestCount;
-            let nextDietary = prev.dietary.map((d) => ({ ...d }));
-            if (ext.dietary && ext.dietary.length > 0) {
-              for (const incoming of ext.dietary) {
-                if (!incoming.active || incoming.count <= 0) continue;
-                const match = nextDietary.find(
-                  (d) => d.name.toLowerCase() === incoming.name.toLowerCase(),
-                );
-                const cappedCount = Math.min(incoming.count, nextGuestCount);
-                if (match) {
-                  match.active = true;
-                  match.count = cappedCount;
-                } else {
-                  nextDietary.push({
-                    ...incoming,
-                    count: cappedCount,
-                  });
-                }
-              }
-            }
-            return {
-              ...prev,
-              guestCount: nextGuestCount,
-              budget: ext.budget ?? prev.budget,
-              location: ext.location ?? prev.location,
-              eventDate: ext.eventDate ?? prev.eventDate,
-              eventTime: ext.eventTime ?? prev.eventTime,
-              dietary: nextDietary,
-            };
-          });
+        if (!data.ok) {
+          fallbackNote = data.error;
+          continue;
         }
+        if (data.note) fallbackNote = data.note;
+        parsedItems.push({ sourceName: file.name, data });
       }
 
-      if (summaries.length > 0) {
-        setDraft((prev) => ({
-          ...prev,
-          uploadedFileSummary: summaries.join("\n").slice(0, 1200),
-        }));
-      }
-
-      if (collectedLabels.length > 0) {
-        setFileParseNotice({
-          tone: "success",
-          text: `Auto-filled from ${names.join(", ")}: ${collectedLabels.join(", ")}`,
-        });
-      } else if (fallbackNote) {
-        setFileParseNotice({ tone: "info", text: fallbackNote });
-      }
+      applyParsedResult(parsedItems, fallbackNote);
     } catch {
       setFileParseNotice({
         tone: "info",
         text: "File attached by name; could not auto-parse contents.",
+      });
+    } finally {
+      setParsingFiles(false);
+    }
+  }
+
+  async function importFromPaste() {
+    const trimmed = pasteInput.trim();
+    if (!trimmed) return;
+    setParsingFiles(true);
+    setFileParseNotice(null);
+    const isUrl = /^https?:\/\/docs\.google\.com\//i.test(trimmed);
+
+    try {
+      const res = await fetch("/api/plan/parse-file", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(isUrl ? { url: trimmed } : { text: trimmed }),
+      });
+      const data = (await res.json()) as
+        ParsedFileResult | { ok: false; error: string };
+      if (!data.ok) {
+        setFileParseNotice({ tone: "error", text: data.error });
+        return;
+      }
+
+      const sourceName = isUrl ? "Google Doc / Sheet" : "Pasted brief";
+      setDraft((prev) => ({
+        ...prev,
+        uploadedFiles: Array.from(new Set([...prev.uploadedFiles, sourceName])),
+      }));
+      applyParsedResult([{ sourceName, data }], data.note ?? null);
+      if (data.extractedLabels.length > 0) {
+        setShowPasteImport(false);
+      }
+    } catch {
+      setFileParseNotice({
+        tone: "error",
+        text: "Could not parse the pasted brief or link. Try downloading as .docx / .xlsx / .pdf and dropping it above.",
       });
     } finally {
       setParsingFiles(false);
@@ -385,17 +460,18 @@ export default function EventParametersPage() {
                     </span>
                     <div className="flex flex-col gap-0.5">
                       <span className="font-label text-label-md text-slate-ink">
-                        Drop an Excel spreadsheet or Word doc covering the event
+                        Drop an Excel sheet, Word / Google Doc export, or PDF
                       </span>
                       <span className="font-body text-body-sm text-slate-muted">
-                        Supports .xlsx, .csv, .docx, and .pdf
+                        Supports .xlsx, .csv, .docx, .odt, .rtf, .html, .pdf,
+                        and .txt — auto-fills all constraints
                       </span>
                     </div>
                   </div>
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".xlsx,.xls,.csv,.doc,.docx,.pdf"
+                    accept=".xlsx,.xls,.csv,.tsv,.doc,.docx,.odt,.rtf,.html,.htm,.pdf,.txt"
                     multiple
                     className="sr-only"
                     onChange={(e) => {
@@ -419,23 +495,96 @@ export default function EventParametersPage() {
                   </button>
                 </div>
 
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPasteImport((v) => !v)}
+                    className="font-label text-label-sm text-light-primary hover:underline focus-visible:outline-none"
+                  >
+                    {showPasteImport
+                      ? "Hide paste box"
+                      : "Or paste a Google Doc / Sheet link or brief text"}
+                  </button>
+                </div>
+
+                {showPasteImport && (
+                  <div className="bg-canvas-bg border-border-subtle flex flex-col gap-2.5 rounded border p-3.5">
+                    <textarea
+                      rows={3}
+                      value={pasteInput}
+                      onChange={(e) => setPasteInput(e.target.value)}
+                      placeholder="Paste a public https://docs.google.com/... link or event brief (e.g. '75 guests, $1,200 budget, Bloom WA Perth, Nov 14 at 12:30 PM, 6 GF, 4 Vegan, 8 Halal')…"
+                      className="border-border-subtle bg-card-bg font-body text-body-sm text-slate-ink placeholder:text-slate-muted focus:border-forest-emerald focus:ring-forest-emerald w-full rounded border px-3 py-2 focus:ring-1 focus:outline-none"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={parsingFiles || !pasteInput.trim()}
+                        onClick={() => void importFromPaste()}
+                        className="bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-on-primary-soft inline-flex items-center gap-1.5 rounded px-3.5 py-1.5 transition-colors disabled:opacity-50"
+                      >
+                        Extract Constraints
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {parsingFiles && (
                   <p className="font-body text-body-sm text-slate-muted animate-pulse">
-                    Reading uploaded brief / guest sheet…
+                    Translating document into event constraints…
                   </p>
                 )}
 
                 {fileParseNotice && (
-                  <p
+                  <div
                     className={cn(
-                      "font-body text-body-sm rounded border px-3 py-2",
+                      "flex flex-col gap-2.5 rounded border px-3.5 py-3",
                       fileParseNotice.tone === "success"
                         ? "bg-primary-soft border-forest-emerald text-on-primary-soft"
-                        : "bg-warning-soft border-warning-border text-on-warning-soft",
+                        : fileParseNotice.tone === "error"
+                          ? "bg-error-soft border-error/30 text-on-error-soft"
+                          : "bg-warning-soft border-warning-border text-on-warning-soft",
                     )}
                   >
-                    {fileParseNotice.text}
-                  </p>
+                    <p className="font-body text-body-sm font-medium">
+                      {fileParseNotice.text}
+                    </p>
+                    {fileParseNotice.labels &&
+                      fileParseNotice.labels.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {fileParseNotice.labels.map((label) => (
+                            <span
+                              key={label}
+                              className="bg-card-bg/90 border-forest-emerald/40 font-label text-label-sm text-slate-ink rounded-full border px-2.5 py-0.5 tabular-nums"
+                            >
+                              {label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    {fileParseNotice.missing &&
+                      fileParseNotice.missing.length > 0 && (
+                        <p className="font-body text-body-sm text-slate-muted">
+                          Still needed below:{" "}
+                          {fileParseNotice.missing.join(", ")}
+                        </p>
+                      )}
+                    {fileParseNotice.tone === "success" && formValid && (
+                      <div className="pt-0.5">
+                        <button
+                          type="button"
+                          disabled={!canProceed}
+                          onClick={() => void onProceed(true)}
+                          className="bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          {agentLoading
+                            ? "Generating plan…"
+                            : "Proceed to Vendor Comparison"}
+                          <ArrowRight className="h-4 w-4" aria-hidden />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {draft.uploadedFiles.length > 0 && (
@@ -487,6 +636,8 @@ export default function EventParametersPage() {
                         setCustomCount(1);
                         setDragActive(false);
                         setFileParseNotice(null);
+                        setShowPasteImport(false);
+                        setPasteInput("");
                       }}
                       className="border-border-subtle bg-card-bg font-label text-label-md text-slate-muted hover:text-slate-ink hover:bg-light-surface-container-low focus-visible:ring-forest-emerald inline-flex shrink-0 items-center rounded border px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     >

@@ -1,6 +1,8 @@
-import { ArrowRight, Leaf } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Head from "next/head";
 import Link from "next/link";
+
+import { CaterWiseLogo } from "@/components/brand/CaterWiseLogo";
 
 export default function Home() {
   return (
@@ -11,14 +13,10 @@ export default function Home() {
       <main className="bg-canvas-bg text-slate-ink flex min-h-screen flex-col">
         <div className="from-primary-soft via-canvas-bg to-canvas-bg relative flex flex-1 flex-col justify-center overflow-hidden bg-gradient-to-b px-6 py-16">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
-            <div className="flex items-center gap-3">
-              <span className="bg-light-primary text-light-on-primary inline-flex h-12 w-12 items-center justify-center rounded-md">
-                <Leaf className="h-6 w-6" aria-hidden />
-              </span>
-              <h1 className="font-headline text-display-md text-slate-ink tracking-tight">
-                CaterWise
-              </h1>
-            </div>
+            <h1 className="flex items-center">
+              <CaterWiseLogo variant="wordmark" size="lg" priority />
+              <span className="sr-only">CaterWise</span>
+            </h1>
             <p className="font-body text-body-md text-slate-muted max-w-xl text-pretty sm:text-base">
               Plan event catering with hard constraints, AI vendor trade-offs,
               and a ready-to-send action plan — starting with Perth venues.

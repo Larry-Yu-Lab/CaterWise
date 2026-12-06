@@ -122,6 +122,7 @@ export default function VendorComparePage() {
   const {
     draft,
     submittedConstraints,
+    aiAgentPayload,
     updateDraft,
     constraintsSummary,
     dietarySummary,
@@ -184,6 +185,11 @@ export default function VendorComparePage() {
               >
                 Edit
               </Link>
+              {aiAgentPayload && aiAgentPayload.uploadedFiles.length > 0 && (
+                <span className="border-border-subtle bg-light-surface-container-low font-label text-label-sm text-slate-muted rounded-full border px-2.5 py-0.5">
+                  From brief / sheet ({aiAgentPayload.uploadedFiles.length})
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

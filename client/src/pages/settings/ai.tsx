@@ -9,6 +9,7 @@ import Head from "next/head";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { CaterWiseLogo } from "@/components/brand/CaterWiseLogo";
 import {
   type AiProviderId,
   type AiSettings,
@@ -163,13 +164,23 @@ export default function AiSetupPage() {
       <main className="bg-canvas-bg text-slate-ink min-h-screen">
         <div className="border-border-subtle bg-card-bg border-b">
           <div className="mx-auto flex h-16 max-w-[800px] items-center justify-between px-4 sm:px-8">
-            <Link
-              href="/plan"
-              className="font-label text-label-md text-slate-muted hover:text-slate-ink inline-flex items-center gap-2"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden />
-              Back to planning
-            </Link>
+            <div className="flex items-center gap-4">
+              <Link
+                href="/"
+                aria-label="CaterWise home"
+                className="focus-visible:ring-forest-emerald inline-flex items-center rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <CaterWiseLogo variant="wordmark" size="xs" />
+              </Link>
+              <span className="bg-border-subtle h-5 w-px" aria-hidden="true" />
+              <Link
+                href="/plan"
+                className="font-label text-label-md text-slate-muted hover:text-slate-ink inline-flex items-center gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                Back to planning
+              </Link>
+            </div>
             <span
               className={cn(
                 "font-label text-label-sm inline-flex items-center gap-2 rounded-full border px-3 py-1.5",

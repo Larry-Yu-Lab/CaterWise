@@ -1,7 +1,8 @@
-import { ArrowRight, CheckCircle2, Leaf } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { CaterWiseLogo } from "@/components/brand/CaterWiseLogo";
 import { useAiSettings } from "@/context/AiSettingsContext";
 import { cn } from "@/lib/utils";
 
@@ -27,14 +28,15 @@ export function PlanningShell({ step, children }: PlanningShellProps) {
         <div className="mx-auto grid h-16 max-w-[1280px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 sm:px-8">
           <Link
             href="/"
-            className="focus-visible:ring-forest-emerald inline-flex items-center gap-2.5 justify-self-start rounded focus-visible:ring-2 focus-visible:outline-none"
+            aria-label="CaterWise home"
+            className="focus-visible:ring-forest-emerald inline-flex items-center justify-self-start rounded py-1 focus-visible:ring-2 focus-visible:outline-none"
           >
-            <span className="bg-light-primary text-light-on-primary inline-flex h-8 w-8 items-center justify-center rounded">
-              <Leaf className="h-4 w-4" aria-hidden />
-            </span>
-            <span className="font-headline text-headline-md text-slate-ink tracking-tight">
-              CaterWise
-            </span>
+            <CaterWiseLogo
+              variant="wordmark"
+              size="sm"
+              priority
+              className="h-8 w-auto sm:h-9"
+            />
           </Link>
 
           <nav

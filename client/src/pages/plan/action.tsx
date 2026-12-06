@@ -14,6 +14,7 @@ import Head from "next/head";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { CaterWiseLogo } from "@/components/brand/CaterWiseLogo";
 import { PlanningShell } from "@/components/planning/PlanningShell";
 import { usePlanning } from "@/context/PlanningContext";
 import { formatCurrency } from "@/data/mock-plan";
@@ -333,37 +334,44 @@ export default function VendorActionPlanPage() {
             )}
           >
             <header className="border-border-subtle flex shrink-0 items-start justify-between gap-4 border-b px-6 py-5">
-              <div className="flex flex-col gap-1.5">
-                <h1
-                  id="drawer-title"
-                  className="font-headline text-headline-lg text-slate-ink"
-                >
-                  Your Finalized Catering Plan
-                </h1>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-title text-title-md text-slate-ink">
-                    {selected.name}
-                  </span>
-                  <span className="text-slate-muted" aria-hidden>
-                    •
-                  </span>
-                  <span className="font-title text-title-md text-light-primary tabular-nums">
-                    ${totalCost.toFixed(2)}
-                  </span>
-                  {constraints.budget > 0 && (
-                    <span
-                      className={cn(
-                        "font-label text-label-sm rounded-full px-2 py-0.5 tabular-nums",
-                        budgetDelta >= 0
-                          ? "bg-primary-soft text-on-primary-soft"
-                          : "bg-warning-soft text-on-warning-soft",
-                      )}
-                    >
-                      {budgetDelta >= 0
-                        ? `$${budgetDelta.toFixed(0)} under budget`
-                        : `$${Math.abs(budgetDelta).toFixed(0)} over budget`}
+              <div className="flex items-start gap-3">
+                <CaterWiseLogo
+                  variant="mark"
+                  size="sm"
+                  className="mt-0.5 shrink-0"
+                />
+                <div className="flex flex-col gap-1.5">
+                  <h1
+                    id="drawer-title"
+                    className="font-headline text-headline-lg text-slate-ink"
+                  >
+                    Your Finalized Catering Plan
+                  </h1>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-title text-title-md text-slate-ink">
+                      {selected.name}
                     </span>
-                  )}
+                    <span className="text-slate-muted" aria-hidden>
+                      •
+                    </span>
+                    <span className="font-title text-title-md text-light-primary tabular-nums">
+                      ${totalCost.toFixed(2)}
+                    </span>
+                    {constraints.budget > 0 && (
+                      <span
+                        className={cn(
+                          "font-label text-label-sm rounded-full px-2 py-0.5 tabular-nums",
+                          budgetDelta >= 0
+                            ? "bg-primary-soft text-on-primary-soft"
+                            : "bg-warning-soft text-on-warning-soft",
+                        )}
+                      >
+                        {budgetDelta >= 0
+                          ? `$${budgetDelta.toFixed(0)} under budget`
+                          : `$${Math.abs(budgetDelta).toFixed(0)} over budget`}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <button
