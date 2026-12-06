@@ -191,64 +191,18 @@ export default function VendorComparePage() {
       const history = aiAgentReply?.feedbackHistory ?? [];
       const result = aiConnected
         ? await callAiAgent({
-          settings: aiSettings,
-          context: payload,
-          prompt: PROCEED_AGENT_PROMPT,
-          feedback,
-          feedbackHistory: history,
-          previousReply: aiAgentReply,
-        })
+            settings: aiSettings,
+            context: payload,
+            prompt: PROCEED_AGENT_PROMPT,
+            feedback,
+            feedbackHistory: history,
+            previousReply: aiAgentReply,
+          })
         : await callPlanningEngine(payload, {
-          feedback,
-          feedbackHistory: history,
-          previousReply: aiAgentReply,
-        });
-      if (!result.ok) {
-        setFeedbackError(result.error);
-        return;
-      }
-      setAiAgentReply(result.reply);
-    } catch (err) {
-      setFeedbackError(
-        err instanceof Error ? err.message : "Failed to update order plan",
-      );
-    } finally {
-      setFeedbackLoading(false);
-    }
-  }
-
-  async function onSubmitFeedback(feedback: string) {
-    if (feedbackLoading) return;
-    setFeedbackError(null);
-    setFeedbackLoading(true);
-    try {
-      const payload: AiAgentPayload = aiAgentPayload ?? {
-        ...constraints,
-        uploadedFiles: draft.uploadedFiles,
-        uploadedFileSummary: draft.uploadedFileSummary ?? "",
-        ageLabel:
-          AGE_OPTIONS.find((o) => o.value === constraints.ageFactor)?.label ??
-          AGE_OPTIONS[0].label,
-        durationLabel:
-          DURATION_OPTIONS.find((o) => o.value === constraints.durationFactor)
-            ?.label ?? DURATION_OPTIONS[0].label,
-        submittedAt: new Date().toISOString(),
-      };
-      const history = aiAgentReply?.feedbackHistory ?? [];
-      const result = aiConnected
-        ? await callAiAgent({
-          settings: aiSettings,
-          context: payload,
-          prompt: PROCEED_AGENT_PROMPT,
-          feedback,
-          feedbackHistory: history,
-          previousReply: aiAgentReply,
-        })
-        : await callPlanningEngine(payload, {
-          feedback,
-          feedbackHistory: history,
-          previousReply: aiAgentReply,
-        });
+            feedback,
+            feedbackHistory: history,
+            previousReply: aiAgentReply,
+          });
       if (!result.ok) {
         setFeedbackError(result.error);
         return;
@@ -290,12 +244,11 @@ export default function VendorComparePage() {
                   {aiAgentPayload.uploadedFiles.length} file imported
                 </span>
               )}
-              {aiAgentPayload &&
-                aiAgentPayload.uploadedFiles.length > 0 && (
-                  <span className="border-border-subtle bg-light-surface-container-low font-label text-label-sm text-slate-muted rounded-full border px-2.5 py-0.5">
-                    From brief / sheet ({aiAgentPayload.uploadedFiles.length})
-                  </span>
-                )}
+              {aiAgentPayload && aiAgentPayload.uploadedFiles.length > 0 && (
+                <span className="border-border-subtle bg-light-surface-container-low font-label text-label-sm text-slate-muted rounded-full border px-2.5 py-0.5">
+                  From brief / sheet ({aiAgentPayload.uploadedFiles.length})
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -467,7 +420,9 @@ export default function VendorComparePage() {
 
                         <div className="border-border-subtle text-slate-muted flex flex-wrap items-center justify-between gap-2 border-y py-2.5">
                           <span className="font-body text-body-sm text-slate-ink tabular-nums">
-                            {p.distanceKm != null ? `${p.distanceKm} km · ` : ""}
+                            {p.distanceKm != null
+                              ? `${p.distanceKm} km · `
+                              : ""}
                             {p.etaMinutes != null
                               ? `${p.etaMinutes} min delivery est.`
                               : "Delivery ETA n/a"}

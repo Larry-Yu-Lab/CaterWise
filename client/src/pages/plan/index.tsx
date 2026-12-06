@@ -195,10 +195,10 @@ export default function EventParametersPage() {
       const payload = proceedWithConstraints();
       const result = aiConnected
         ? await callAiAgent({
-          settings: aiSettings,
-          context: payload,
-          prompt: PROCEED_AGENT_PROMPT,
-        })
+            settings: aiSettings,
+            context: payload,
+            prompt: PROCEED_AGENT_PROMPT,
+          })
         : await callPlanningEngine(payload);
       if (!result.ok) {
         setAgentError(result.error);
@@ -228,18 +228,18 @@ export default function EventParametersPage() {
       const history = aiAgentReply?.feedbackHistory ?? [];
       const result = aiConnected
         ? await callAiAgent({
-          settings: aiSettings,
-          context: payload,
-          prompt: PROCEED_AGENT_PROMPT,
-          feedback,
-          feedbackHistory: history,
-          previousReply: aiAgentReply,
-        })
+            settings: aiSettings,
+            context: payload,
+            prompt: PROCEED_AGENT_PROMPT,
+            feedback,
+            feedbackHistory: history,
+            previousReply: aiAgentReply,
+          })
         : await callPlanningEngine(payload, {
-          feedback,
-          feedbackHistory: history,
-          previousReply: aiAgentReply,
-        });
+            feedback,
+            feedbackHistory: history,
+            previousReply: aiAgentReply,
+          });
       if (!result.ok) {
         setAgentError(result.error);
         return;
@@ -512,10 +512,7 @@ export default function EventParametersPage() {
               {/* Import dropzone */}
               <section className="border-border-subtle bg-card-bg flex flex-col gap-3.5 rounded-md border p-6">
                 <div className="flex items-center gap-2">
-                  <Upload
-                    className="text-slate-muted h-4 w-4"
-                    aria-hidden
-                  />
+                  <Upload className="text-slate-muted h-4 w-4" aria-hidden />
                   <h2 className="font-title text-title-md text-slate-ink">
                     Import a brief or guest list
                   </h2>
@@ -669,9 +666,7 @@ export default function EventParametersPage() {
                           onClick={() => void onProceed(true)}
                           className="bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-on-primary-soft focus-visible:ring-forest-emerald inline-flex items-center gap-1.5 rounded px-3.5 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                         >
-                          {agentLoading
-                            ? "Calculating..."
-                            : "Compare vendors"}
+                          {agentLoading ? "Calculating..." : "Compare vendors"}
                           <ArrowRight className="h-4 w-4" aria-hidden />
                         </button>
                       </div>

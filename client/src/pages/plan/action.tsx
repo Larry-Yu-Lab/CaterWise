@@ -428,7 +428,7 @@ export default function VendorActionPlanPage() {
                               {line.dietaryType === "gluten-free"
                                 ? "Gluten-free"
                                 : line.dietaryType.charAt(0).toUpperCase() +
-                                line.dietaryType.slice(1)}
+                                  line.dietaryType.slice(1)}
                             </span>
                           )}
                         </div>
@@ -557,16 +557,16 @@ export default function VendorActionPlanPage() {
 
               {(allergyNotice ||
                 (selected.warnings && selected.warnings.length > 0)) && (
-                  <div className="bg-warning-soft border-warning-border flex items-start gap-2.5 rounded border p-3.5">
-                    <AlertTriangle
-                      className="text-warm-amber mt-0.5 h-5 w-5 shrink-0"
-                      aria-hidden
-                    />
-                    <p className="font-body text-body-sm text-on-warning-soft">
-                      {selected.warnings?.[0] || allergyNotice}
-                    </p>
-                  </div>
-                )}
+                <div className="bg-warning-soft border-warning-border flex items-start gap-2.5 rounded border p-3.5">
+                  <AlertTriangle
+                    className="text-warm-amber mt-0.5 h-5 w-5 shrink-0"
+                    aria-hidden
+                  />
+                  <p className="font-body text-body-sm text-on-warning-soft">
+                    {selected.warnings?.[0] || allergyNotice}
+                  </p>
+                </div>
+              )}
             </div>
 
             <footer className="border-border-subtle bg-card-bg flex shrink-0 flex-col gap-2 border-t px-6 py-4">
